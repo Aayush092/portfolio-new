@@ -1,0 +1,176 @@
+// Portfolio data model.
+// Site-wide settings (profile, theme, layout, SEO, services, experience) live in
+// SiteConfig as JSON with a draft and a published copy, so "Publish" is atomic.
+// Projects, media, messages and analytics are regular tables.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  EDITOR
+}
+
+enum ProjectStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum MessageStatus {
+  NEW
+  READ
+  ARCHIVED
+  SPAM
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         Role       @default(EDITOR)
+  totpSecret   String?
+  totpPending  String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  sessions     Session[]
+  activity     Activity[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified   Boolean  @default(true)
+  expiresAt  DateTime
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model SiteConfig {
+  id          String    @id
+  draft       Json
+  published   Json
+  publishedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model SavedTheme {
+  id        String   @id @default(cuid())
+  name      String
+  tokens    Json
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  summary        String        @default("")
+  intro          String        @default("")
+  client         String        @default("")
+  year           Int?
+  role           String        @default("")
+  team           String        @default("")
+  timeline       String        @default("")
+  stack          String[]
+  tags           String[]
+  color          String        @default("#2142D9")
+  coverId        String?
+  cover          Media?        @relation("ProjectCover", fields: [coverId], references: [id], onDelete: SetNull)
+  blocks         Json          @default("[]")
+  status         ProjectStatus @default(DRAFT)
+  featured       Boolean       @default(true)
+  sortOrder      Int           @default(0)
+  liveUrl        String?
+  repoUrl        String?
+  seoTitle       String?
+  seoDescription String?
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, sortOrder])
+}
+
+model Media {
+  id            String    @id @default(cuid())
+  url           String
+  pathname      String
+  driver        String    @default("local")
+  filename      String
+  mimeType      String
+  size          Int
+  width         Int?
+  height        Int?
+  alt           String    @default("")
+  caption       String    @default("")
+  focalX        Float     @default(0.5)
+  focalY        Float     @default(0.5)
+  createdAt     DateTime  @default(now())
+  projectCovers Project[] @relation("ProjectCover")
+
+  @@index([createdAt])
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  body      String
+  timing    String?
+  budget    String?
+  status    MessageStatus @default(NEW)
+  starred   Boolean       @default(false)
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime      @default(now())
+  readAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model PageView {
+  id        BigInt   @id @default(autoincrement())
+  path      String
+  referrer  String?
+  country   String?
+  device    String?
+  visitorId String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  target    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

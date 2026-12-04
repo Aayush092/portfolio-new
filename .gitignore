@@ -1,0 +1,18 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment
+.env
+.env*.local
+
+# Generated
+/src/generated/prisma
+
+# Local media uploads (STORAGE_DRIVER=local)
+/storage
+
+.DS_Store
+.vercel

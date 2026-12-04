@@ -1,0 +1,64 @@
+import "server-only";
+import { db } from "@/lib/db";
+
+export type DayPoint = { date: string; views: number; visitors: number };
+
+function since(days: number, offset = 0) {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() - days + 1 - offset);
+  return d;
+}
+
+export async function trafficSeries(days: number): Promise<DayPoint[]> {
+  const from = since(days);
+  const rows = await db.$queryRaw<{ day: string; views: number; visitors: number }[]>`
+    SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day,
+           count(*)::int AS views,
+           count(DISTINCT "visitorId")::int AS visitors
+    FROM "PageView"
+    WHERE "createdAt" >= ${from}
+    GROUP BY 1 ORDER BY 1`;
+  const map = new Map(rows.map((r) => [r.day, r]));
+  const out: DayPoint[] = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(from);
+    d.setUTCDate(from.getUTCDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const r = map.get(key);
+    out.push({ date: key, views: r?.views ?? 0, visitors: r?.visitors ?? 0 });
+  }
+  return out;
+}
+
+export async function periodTotals(days: number) {
+  const now = since(days);
+  const prev = since(days, days);
+  const [cur, before] = await Promise.all([
+    db.$queryRaw<{ views: number; visitors: number }[]>`SELECT count(*)::int AS views, count(DISTINCT "visitorId")::int AS visitors FROM "PageView" WHERE "createdAt" >= ${now}`,
+    db.$queryRaw<{ views: number; visitors: number }[]>`SELECT count(*)::int AS views, count(DISTINCT "visitorId")::int AS visitors FROM "PageView" WHERE "createdAt" >= ${prev} AND "createdAt" < ${now}`,
+  ]);
+  return { views: cur[0]?.views ?? 0, visitors: cur[0]?.visitors ?? 0, prevViews: before[0]?.views ?? 0, prevVisitors: before[0]?.visitors ?? 0 };
+}
+
+async function top(column: "path" | "referrer" | "country" | "device", days: number, limit: number) {
+  const from = since(days);
+  const rows = await db.pageView.groupBy({
+    by: [column],
+    where: { createdAt: { gte: from }, ...(column !== "path" ? { [column]: { not: null } } : {}) },
+    _count: { _all: true },
+    orderBy: { _count: { [column]: "desc" } },
+    take: limit,
+  });
+  return rows.map((r) => ({ label: String((r as Record<string, unknown>)[column] ?? ""), value: r._count._all }));
+}
+
+export const topPaths = (days: number, limit = 8) => top("path", days, limit);
+export const topReferrers = (days: number, limit = 8) => top("referrer", days, limit);
+export const topCountries = (days: number, limit = 8) => top("country", days, limit);
+export const deviceSplit = (days: number) => top("device", days, 3);
+
+export function delta(cur: number, prev: number) {
+  if (!prev) return cur ? 100 : 0;
+  return Math.round(((cur - prev) / prev) * 100);
+}
