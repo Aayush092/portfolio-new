@@ -23,6 +23,7 @@ const SECTION_ICON: Record<SectionType, IconName> = {
   services: "briefcase",
   about: "user",
   experience: "history",
+  notes: "pencil",
   contact: "mail",
   text: "text",
   cta: "send",

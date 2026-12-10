@@ -5,6 +5,7 @@ import { Contact } from "./Contact";
 import { Experience } from "./Experience";
 import { Hero } from "./Hero";
 import { Marquee } from "./Marquee";
+import { NotesSection } from "./Notes";
 import { CtaSection, TextSection } from "./Misc";
 import { Services } from "./Services";
 import { Work } from "./Work";
@@ -28,6 +29,8 @@ export function Sections({ ctx, commands }: { ctx: SiteContext; commands: Comman
               return <About key={section.id} section={section} ctx={ctx} />;
             case "experience":
               return <Experience key={section.id} section={section} ctx={ctx} />;
+            case "notes":
+              return <NotesSection key={section.id} section={section} ctx={ctx} />;
             case "contact":
               return <Contact key={section.id} section={section} ctx={ctx} />;
             case "text":

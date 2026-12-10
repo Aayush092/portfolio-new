@@ -48,6 +48,7 @@ html.lenis, html.lenis body { height: auto; }
 /* ---------- Rolling link text ---------- */
 .roll { display: inline-flex; overflow: hidden; vertical-align: top; line-height: 1.2; }
 .rl { position: relative; display: inline-block; white-space: pre; transition: translate 0.6s var(--ease); transition-delay: calc(var(--i) * 14ms); }
+.rl::before { content: attr(data-c); }
 .rl::after { content: attr(data-c); position: absolute; left: 0; top: 100%; }
 :is(a, button):is(:hover, :focus-visible) .rl { translate: 0 -100%; }
 .nav-link::after { bottom: 4px; }

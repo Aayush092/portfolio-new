@@ -27,6 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
       ...(seo.shareStyle === "image" && ogImage ? { images: [{ url: ogImage.url, alt: ogImage.alt }] } : {}),
     },
     twitter: { card: "summary_large_image", creator: seo.twitter || undefined },
+    alternates: { types: { "application/rss+xml": [{ url: "/notes/rss.xml", title: `${site.profile.name}: notes` }] } },
   };
 }
 

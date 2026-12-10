@@ -1,4 +1,6 @@
 import { Footer, Nav } from "@/components/site/Chrome";
+import { JsonLd } from "@/components/site/JsonLd";
+import { homeGraph } from "@/lib/seo/structured";
 import { Sections } from "@/components/site/sections/Sections";
 import { buildCommandItems } from "@/lib/site/commands";
 import { getSiteContext } from "@/lib/site/context";
@@ -18,6 +20,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={homeGraph(ctx)} />
       <Nav ctx={ctx} onHome tone={tone} />
       <main id="main">
         <Sections ctx={ctx} commands={commands} />

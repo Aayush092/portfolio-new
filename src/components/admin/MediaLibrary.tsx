@@ -2,7 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteMedia, mediaUsage, updateMedia } from "@/app/admin/actions/media";
+import { useRouter } from "next/navigation";
+import { deleteMedia, listMedia, mediaUsage, optimiseExistingMedia, updateMedia } from "@/app/admin/actions/media";
 import { Icon } from "@/components/Icon";
 import type { MediaDTO } from "@/lib/content/types";
 import { Thumb, UploadJobs, useUploader } from "./media";
@@ -79,7 +80,10 @@ function Details({ media, onClose, onSaved, onDeleted }: { media: MediaDTO; onCl
           <dt>Type</dt>
           <dd>{media.mimeType}</dd>
           <dt>Size</dt>
-          <dd>{formatBytes(media.size)}</dd>
+          <dd>
+            {formatBytes(media.size)}
+            {media.originalSize && media.originalSize > media.size ? <span className="muted"> (was {formatBytes(media.originalSize)}, location data removed)</span> : null}
+          </dd>
           {media.width && (
             <>
               <dt>Dimensions</dt>
@@ -143,8 +147,12 @@ function Details({ media, onClose, onSaved, onDeleted }: { media: MediaDTO; onCl
   );
 }
 
-export function MediaLibrary({ initial }: { initial: MediaDTO[] }) {
+export function MediaLibrary({ initial, unoptimised }: { initial: MediaDTO[]; unoptimised: number }) {
   const [items, setItems] = useState(initial);
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [optimising, startOptimise] = useTransition();
+  const toast = useToast();
+  const router = useRouter();
   const [kind, setKind] = useState<Kind>("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<MediaDTO | null>(null);
@@ -152,7 +160,10 @@ export function MediaLibrary({ initial }: { initial: MediaDTO[] }) {
   const input = useRef<HTMLInputElement>(null);
   const { upload, jobs } = useUploader((m) => setItems((list) => [m, ...list]));
 
-  const shown = useMemo(() => items.filter((m) => (kind === "all" || kindOf(m) === kind) && (!q || `${m.filename} ${m.alt}`.toLowerCase().includes(q.toLowerCase()))), [items, kind, q]);
+  const shown = useMemo(
+    () => items.filter((m) => (kind === "all" || kindOf(m) === kind) && (!onlyMissing || (kindOf(m) === "image" && !m.alt)) && (!q || `${m.filename} ${m.alt}`.toLowerCase().includes(q.toLowerCase()))),
+    [items, kind, q, onlyMissing],
+  );
   const missingAlt = items.filter((m) => kindOf(m) === "image" && !m.alt).length;
 
   return (
@@ -176,6 +187,24 @@ export function MediaLibrary({ initial }: { initial: MediaDTO[] }) {
         actions={
           <>
             <input ref={input} type="file" hidden multiple accept="image/*,video/mp4,video/webm,application/pdf" onChange={(e) => { if (e.target.files) upload([...e.target.files]); e.target.value = ""; }} />
+            {unoptimised > 0 && (
+              <Button
+                icon="wand"
+                loading={optimising}
+                title="Shrink large images, convert to WebP where smaller, remove location data and add loading previews"
+                onClick={() =>
+                  startOptimise(async () => {
+                    const r = await optimiseExistingMedia();
+                    if (!r.ok) return toast.error("Couldn't optimise", r.error);
+                    setItems(await listMedia());
+                    router.refresh();
+                    toast.ok(`Optimised ${r.data.done} ${r.data.done === 1 ? "image" : "images"}`, r.data.saved ? `Saved ${formatBytes(r.data.saved)}.${r.data.remaining > 0 ? ` ${r.data.remaining} left: run it again.` : ""}` : "They were already as small as they can be.");
+                  })
+                }
+              >
+                Optimise {unoptimised} {unoptimised === 1 ? "image" : "images"}
+              </Button>
+            )}
             <Button variant="primary" icon="upload" onClick={() => input.current?.click()}>
               Upload
             </Button>
@@ -185,7 +214,7 @@ export function MediaLibrary({ initial }: { initial: MediaDTO[] }) {
       <div className={`dropzone ${over ? "is-over" : ""}`} style={{ marginBottom: 18 }} onClick={() => input.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && input.current?.click()}>
         <Icon name="upload" size={22} />
         <strong style={{ color: "var(--a-text)" }}>{over ? "Drop to upload" : "Drag files here or click to browse"}</strong>
-        <span className="small">JPG, PNG, WebP, AVIF, GIF, SVG, MP4, WebM or PDF, up to 25 MB each</span>
+        <span className="small">JPG, PNG, WebP, AVIF, GIF, SVG, MP4, WebM or PDF, up to 25 MB each. Photos are resized, converted to WebP and have location data removed.</span>
       </div>
       <UploadJobs jobs={jobs} />
       <div className="row-between" style={{ margin: "16px 0 14px", flexWrap: "wrap" }}>
@@ -201,10 +230,12 @@ export function MediaLibrary({ initial }: { initial: MediaDTO[] }) {
               { value: "doc", label: "Documents" },
             ]}
           />
-          {missingAlt > 0 && (
-            <Badge tone="warn" dot>
+          {(missingAlt > 0 || onlyMissing) && (
+            <button type="button" className={`alt-filter ${onlyMissing ? "is-on" : ""}`} aria-pressed={onlyMissing} onClick={() => setOnlyMissing((v) => !v)}>
+              <Icon name="alert" size={14} />
               {missingAlt} {missingAlt === 1 ? "image needs" : "images need"} alt text
-            </Badge>
+              {onlyMissing && <Icon name="x" size={13} />}
+            </button>
           )}
         </div>
         <div className="in-group" style={{ width: 260 }}>

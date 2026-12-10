@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useActionState, useEffect, useState } from "react";
-import { sendMessage, type ContactState } from "@/app/(site)/actions";
+import { contactFormToken, sendMessage, type ContactState } from "@/app/(site)/actions";
 import { Icon } from "@/components/Icon";
 
 export function ContactForm({
@@ -21,12 +21,20 @@ export function ContactForm({
   privacyNote: string;
 }) {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendMessage, { status: "idle" });
-  const [started, setStarted] = useState(0);
+  const [token, setToken] = useState("");
   const [timing, setTiming] = useState("");
   const [budget, setBudget] = useState("");
   const [dismissed, setDismissed] = useState<ContactState | null>(null);
   const [formKey, setFormKey] = useState(0);
-  useEffect(() => setStarted(Date.now()), [formKey]);
+  useEffect(() => {
+    let live = true;
+    contactFormToken()
+      .then((t) => live && setToken(t))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [formKey]);
 
   const sent = state.status === "ok" && state !== dismissed;
 
@@ -72,7 +80,7 @@ export function ContactForm({
             exit={{ opacity: 0 }}
           >
             {title && <h3 className="cform-title">{title}</h3>}
-            <input type="hidden" name="t" value={started} />
+            <input type="hidden" name="ft" value={token} />
             <div className="hp" aria-hidden="true">
               <label>
                 Website <input type="text" name="website" tabIndex={-1} autoComplete="off" />

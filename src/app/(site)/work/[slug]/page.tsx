@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CaseStudy } from "@/components/site/case/CaseStudy";
+import { JsonLd } from "@/components/site/JsonLd";
+import { projectGraph } from "@/lib/seo/structured";
 import { getProjectBySlug, getProjectMedia } from "@/lib/content/queries";
 import { db } from "@/lib/db";
 import { getSiteContext } from "@/lib/site/context";
@@ -35,5 +37,10 @@ export default async function CaseStudyPage({ params }: { params: Promise<{ slug
   const found = await getProjectBySlug(slug);
   if (!found) notFound();
   const media = await getProjectMedia(found.project);
-  return <CaseStudy ctx={ctx} project={found.project} next={found.next} media={media} />;
+  return (
+    <>
+      <JsonLd data={projectGraph(ctx, found.project)} />
+      <CaseStudy ctx={ctx} project={found.project} next={found.next} media={media} />
+    </>
+  );
 }

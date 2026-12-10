@@ -4,8 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 
-type Toast = { id: number; tone: "ok" | "error" | "info"; title: string; body?: string };
-type Api = { ok: (title: string, body?: string) => void; error: (title: string, body?: string) => void; info: (title: string, body?: string) => void };
+type Action = { label: string; run: () => void };
+type Toast = { id: number; tone: "ok" | "error" | "info"; title: string; body?: string; action?: Action };
+type Api = { ok: (title: string, body?: string, action?: Action) => void; error: (title: string, body?: string) => void; info: (title: string, body?: string, action?: Action) => void };
 
 const Ctx = createContext<Api | null>(null);
 
@@ -19,15 +20,20 @@ let seq = 0;
 
 export function Toaster({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((tone: Toast["tone"], title: string, body?: string) => {
-    const id = ++seq;
-    setToasts((t) => [...t.slice(-3), { id, tone, title, body }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "error" ? 7000 : 3800);
-  }, []);
+  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    (tone: Toast["tone"], title: string, body?: string, action?: Action) => {
+      const id = ++seq;
+      setToasts((t) => [...t.slice(-3), { id, tone, title, body, action }]);
+      // Toasts with an action (such as Undo) stay long enough to reach it.
+      setTimeout(() => dismiss(id), action ? 10000 : tone === "error" ? 7000 : 3800);
+    },
+    [dismiss],
+  );
   const api: Api = {
-    ok: (t, b) => push("ok", t, b),
+    ok: (t, b, a) => push("ok", t, b, a),
     error: (t, b) => push("error", t, b),
-    info: (t, b) => push("info", t, b),
+    info: (t, b, a) => push("info", t, b, a),
   };
   return (
     <Ctx.Provider value={api}>
@@ -52,6 +58,18 @@ export function Toaster({ children }: { children: ReactNode }) {
                 <strong>{t.title}</strong>
                 {t.body && <p>{t.body}</p>}
               </div>
+              {t.action && (
+                <button
+                  type="button"
+                  className="toast-action"
+                  onClick={() => {
+                    dismiss(t.id);
+                    t.action?.run();
+                  }}
+                >
+                  {t.action.label}
+                </button>
+              )}
             </motion.div>
           ))}
         </AnimatePresence>

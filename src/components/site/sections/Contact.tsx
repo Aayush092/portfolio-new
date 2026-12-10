@@ -54,9 +54,9 @@ export function Contact({ section, ctx }: { section: Section; ctx: SiteContext }
   return (
     <section id={section.anchor || undefined} className={`section contact contact--statement ${attrs.style ? "field" : ""}`} {...attrs}>
       <div className="wrap">
-        <p className="contact-ask" data-reveal="title">
+        <h2 className="contact-ask" data-reveal="title">
           <Words text={section.title} />
-        </p>
+        </h2>
         {showEmail && (
           <a className="contact-big" href={`mailto:${email}`} data-cursor-label="Write to me">
             <FitText text={email} className="display-email" max={240} reveal="letters" />

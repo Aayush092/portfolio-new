@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requestMeta } from "@/lib/auth/session";
+import { bodyHash, formSeconds, issueFormToken, scoreMessage, SPAM_THRESHOLD, tooFast } from "@/lib/spam";
 import { getPublishedSite } from "@/lib/site/store";
 
 export type ContactState = {
@@ -38,6 +39,11 @@ async function notify(name: string, email: string, body: string) {
   }
 }
 
+/** A signed timestamp for the contact form, fetched when the form opens. */
+export async function contactFormToken() {
+  return issueFormToken();
+}
+
 export async function sendMessage(_prev: ContactState, form: FormData): Promise<ContactState> {
   const site = await getPublishedSite();
   if (!site.features.contactForm) return { status: "error", message: "The contact form is turned off. Email me instead." };
@@ -48,10 +54,11 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
     body: String(form.get("body") ?? ""),
   };
 
-  // Spam traps: a hidden field people never fill in, and a minimum time on the form.
+  // Bot traps, answered with a fake success so bots learn nothing: a hidden field people never
+  // fill in, and a server-signed token that proves the form was open for a few seconds.
   if (String(form.get("website") ?? "")) return { status: "ok" };
-  const started = Number(form.get("t") ?? 0);
-  if (!started || Date.now() - started < 2500) return { status: "ok" };
+  const seconds = formSeconds(String(form.get("ft") ?? ""));
+  if (seconds === null || tooFast(seconds)) return { status: "ok" };
 
   const parsed = schema.safeParse({
     ...values,
@@ -70,13 +77,33 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
   const { ip, userAgent } = await requestMeta();
   const ipHash = ip ? createHash("sha256").update(`${process.env.ANALYTICS_SALT ?? ""}|${ip}`).digest("hex").slice(0, 32) : null;
   if (ipHash) {
-    const recent = await db.message.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 3600_000) } } });
-    if (recent >= 5) return { status: "error", message: "You have sent several messages in the last hour. Email me directly instead.", values };
+    const [hour, day] = await Promise.all([
+      db.message.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 3600_000) } } }),
+      db.message.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 86400_000) } } }),
+    ]);
+    if (hour >= 5 || day >= 15) return { status: "error", message: "You have sent several messages recently. Email me directly instead.", values };
   }
 
+  const hash = bodyHash(parsed.data.body);
+  const repeats = await db.message.count({ where: { bodyHash: hash, createdAt: { gte: new Date(Date.now() - 30 * 86400_000) } } });
+  const blockedWords = site.features.spamWords.split(",");
+  const verdict = scoreMessage(parsed.data, { blockedWords, repeats });
+  const spam = verdict.score >= SPAM_THRESHOLD;
+
   await db.message.create({
-    data: { ...parsed.data, timing: parsed.data.timing ?? null, budget: parsed.data.budget ?? null, ipHash, userAgent },
+    data: {
+      ...parsed.data,
+      timing: parsed.data.timing ?? null,
+      budget: parsed.data.budget ?? null,
+      ipHash,
+      userAgent,
+      bodyHash: hash,
+      spamScore: verdict.score,
+      spamReason: verdict.reasons.join(" · ") || null,
+      status: spam ? "SPAM" : "NEW",
+    },
   });
-  await notify(parsed.data.name, parsed.data.email, parsed.data.body);
+  // Spam is kept for review but never emailed.
+  if (!spam) await notify(parsed.data.name, parsed.data.email, parsed.data.body);
   return { status: "ok", message: site.contact.successMessage };
 }

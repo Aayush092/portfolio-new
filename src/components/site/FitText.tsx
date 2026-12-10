@@ -62,17 +62,12 @@ export function FitText({
 
   const chars = Array.from(text);
   return (
-    <Tag ref={ref} className={`fit ${className}`} aria-label={text} data-reveal={reveal}>
+    <Tag ref={ref} className={`fit ${className}`} data-reveal={reveal}>
+      <span className="sr-only">{text}</span>
       <span className="fit-inner" aria-hidden="true">
-        {chars.map((ch, i) =>
-          ch === " " ? (
-            <span key={i} className="sp"> </span>
-          ) : (
-            <span key={i} className="l" style={{ "--i": i } as React.CSSProperties}>
-              {ch}
-            </span>
-          ),
-        )}
+        {/* Letters are drawn with generated content (see .fit .l::before), so the text exists once in
+            the page, in the hidden copy above: search engines, copy and screen readers see it once. */}
+        {chars.map((ch, i) => (ch === " " ? <span key={i} className="sp" /> : <span key={i} className="l" data-c={ch} style={{ "--i": i } as React.CSSProperties} />))}
       </span>
     </Tag>
   );

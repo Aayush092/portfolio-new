@@ -120,6 +120,31 @@ export function SeoEditor({ initial, ogImage, siteUrl, name, headline, theme, ch
               </div>
             </div>
           </Panel>
+          <Panel title="Structured data" description="Extra facts for search engines, built from your content. Nothing to fill in.">
+            <ul className="stack small" style={{ gap: 6, paddingLeft: 18, listStyle: "disc" }}>
+              <li>
+                <strong>Home:</strong> a profile page for {name}, with your role, employer, location and linked profiles.
+              </li>
+              <li>
+                <strong>Case studies:</strong> creative works with their year, stack and cover.
+              </li>
+              <li>
+                <strong>Notes:</strong> blog posts with dates, reading time and tags.
+              </li>
+              <li>
+                <strong>Every page:</strong> breadcrumbs, so results show where the page sits.
+              </li>
+            </ul>
+            <p className="muted small" style={{ marginTop: 10 }}>
+              {/localhost/.test(siteUrl) ? (
+                "Google can test it once the site is online at its real address."
+              ) : (
+                <a href={`https://search.google.com/test/rich-results?url=${encodeURIComponent(siteUrl)}`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--a-accent-text)" }}>
+                  Test it with Google
+                </a>
+              )}
+            </p>
+          </Panel>
           <Panel title="Checklist" description={`${passed} of ${checks.length} done`}>
             <div className="stack" style={{ gap: 10 }}>
               {checks.map((c) => (

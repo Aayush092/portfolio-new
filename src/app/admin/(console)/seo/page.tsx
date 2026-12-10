@@ -24,6 +24,7 @@ export default async function SeoPage() {
     { ok: !/localhost/.test(siteUrl), label: "Public address set", detail: "Set SITE_URL to your real domain so links in search and shares are right." },
     { ok: missingDesc.length === 0, label: "Every project has a description", detail: missingDesc.length ? `Missing on ${missingDesc.map((p) => p.title).join(", ")}.` : "All published projects describe themselves.", href: "/admin/projects" },
     { ok: missingCover.length === 0, label: "Every project has a cover", detail: missingCover.length ? `Missing on ${missingCover.map((p) => p.title).join(", ")}.` : "Covers are used in share images and lists.", href: "/admin/projects" },
+    { ok: site.profile.socials.length > 0, label: "Profiles linked", detail: site.profile.socials.length ? "Search engines connect your site to your other profiles." : "Add links such as GitHub or LinkedIn so search engines can connect your profiles.", href: "/admin/profile" },
     { ok: noAlt === 0, label: "Images have alt text", detail: noAlt ? `${noAlt} ${noAlt === 1 ? "image is" : "images are"} missing a description.` : "All images are described.", href: "/admin/media" },
   ];
   return <SeoEditor initial={site.seo} ogImage={og ? toMediaDTO(og) : null} siteUrl={siteUrl} name={site.profile.name} headline={site.profile.headline} theme={site.theme} checks={checks} />;

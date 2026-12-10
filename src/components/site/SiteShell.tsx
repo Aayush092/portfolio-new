@@ -1,6 +1,7 @@
 import { buildCommandItems } from "@/lib/site/commands";
 import type { SiteContext } from "@/lib/site/context";
 import { themeCss, themeFontsHref } from "@/lib/theme/css";
+import { inlineFonts } from "@/lib/theme/fonts-inline";
 import { Analytics } from "./Analytics";
 import { CommandMenu } from "./CommandMenu";
 import { MotionLayer } from "./MotionLayer";
@@ -9,9 +10,10 @@ import { PreviewBar, PreviewBridge } from "./Preview";
 import { Transitions } from "./Transitions";
 
 /** Theme variables, fonts and the site-wide interactive pieces, wrapped around every public page. */
-export function SiteShell({ ctx, children }: { ctx: SiteContext; children: React.ReactNode }) {
+export async function SiteShell({ ctx, children }: { ctx: SiteContext; children: React.ReactNode }) {
   const t = ctx.site.theme;
   const fonts = themeFontsHref(t);
+  const inlined = await inlineFonts(fonts, [t.fonts.display.family, t.fonts.body.family]);
   const commands = buildCommandItems(ctx);
   return (
     <div
@@ -29,12 +31,18 @@ export function SiteShell({ ctx, children }: { ctx: SiteContext; children: React
       data-underline={t.effects.underline}
     >
       <style id="pf-theme" dangerouslySetInnerHTML={{ __html: themeCss(t) }} />
-      {fonts && (
-        <>
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-          <link rel="stylesheet" href={fonts} precedence="default" />
-        </>
+      {fonts && <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />}
+      {/* The Latin files of the display and body fonts are needed for the first paint, so fetch them early. */}
+      {inlined?.preload.map((url) => <link key={url} rel="preload" href={url} as="font" type="font/woff2" crossOrigin="anonymous" />)}
+      {inlined ? (
+        <style id="pf-fonts" dangerouslySetInnerHTML={{ __html: inlined.css }} />
+      ) : (
+        fonts && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link rel="stylesheet" href={fonts} precedence="default" />
+          </>
+        )
       )}
       <a className="skip-link" href="#main" data-native="">
         Skip to content

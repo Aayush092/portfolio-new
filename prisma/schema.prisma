@@ -30,18 +30,49 @@ enum MessageStatus {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
+  id           String        @id @default(cuid())
+  email        String        @unique
   name         String
   passwordHash String
-  role         Role       @default(EDITOR)
+  role         Role          @default(EDITOR)
   totpSecret   String?
   totpPending  String?
   lastLoginAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   sessions     Session[]
   activity     Activity[]
+  passkeys     Passkey[]
+  versions     SiteVersion[]
+}
+
+/// A WebAuthn credential. The id is the credential ID (base64url).
+model Passkey {
+  id         String    @id
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    Int       @default(0)
+  transports String[]
+  deviceType String    @default("singleDevice")
+  backedUp   Boolean   @default(false)
+  name       String    @default("Passkey")
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+/// One-time WebAuthn challenges, referenced by an HttpOnly cookie and deleted on use.
+model AuthChallenge {
+  id        String   @id @default(cuid())
+  challenge String
+  purpose   String
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model Session {
@@ -74,6 +105,19 @@ model SiteConfig {
   published   Json
   publishedAt DateTime?
   updatedAt   DateTime  @updatedAt
+}
+
+/// A snapshot of the site settings taken at every publish, for history and roll back.
+model SiteVersion {
+  id        String   @id @default(cuid())
+  data      Json
+  changed   String[]
+  note      String   @default("")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model SavedTheme {
@@ -114,6 +158,25 @@ model Project {
   @@index([status, sortOrder])
 }
 
+model Post {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  excerpt        String        @default("")
+  blocks         Json          @default("[]")
+  tags           String[]
+  coverId        String?
+  cover          Media?        @relation("PostCover", fields: [coverId], references: [id], onDelete: SetNull)
+  status         ProjectStatus @default(DRAFT)
+  seoTitle       String?
+  seoDescription String?
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
 model Media {
   id            String    @id @default(cuid())
   url           String
@@ -128,27 +191,39 @@ model Media {
   caption       String    @default("")
   focalX        Float     @default(0.5)
   focalY        Float     @default(0.5)
+  /// Tiny blurred preview shown while the image loads (data URL).
+  blurData      String?
+  /// Size before optimisation, when the upload was shrunk or converted.
+  originalSize  Int?
+  optimizedAt   DateTime?
   createdAt     DateTime  @default(now())
   projectCovers Project[] @relation("ProjectCover")
+  postCovers    Post[]    @relation("PostCover")
 
   @@index([createdAt])
 }
 
 model Message {
-  id        String        @id @default(cuid())
-  name      String
-  email     String
-  body      String
-  timing    String?
-  budget    String?
-  status    MessageStatus @default(NEW)
-  starred   Boolean       @default(false)
-  ipHash    String?
-  userAgent String?
-  createdAt DateTime      @default(now())
-  readAt    DateTime?
+  id         String        @id @default(cuid())
+  name       String
+  email      String
+  body       String
+  timing     String?
+  budget     String?
+  status     MessageStatus @default(NEW)
+  starred    Boolean       @default(false)
+  ipHash     String?
+  userAgent  String?
+  /// Spam filter result: a score and the reasons, shown in the inbox.
+  spamScore  Int?
+  spamReason String?
+  bodyHash   String?
+  createdAt  DateTime      @default(now())
+  readAt     DateTime?
 
   @@index([status, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([bodyHash])
 }
 
 model PageView {
@@ -158,10 +233,31 @@ model PageView {
   country   String?
   device    String?
   visitorId String
+  /// Random id from the page, so engagement (read depth, time) can be added when it closes.
+  viewId    String?  @unique
+  /// Where the visit came from: search, social, a campaign, direct…
+  source    String?
+  campaign  String?
+  /// Furthest point read, 0 to 100, and seconds spent on the page.
+  depth     Int?
+  seconds   Int?
   createdAt DateTime @default(now())
 
   @@index([createdAt])
   @@index([path, createdAt])
+}
+
+/// Clicks that show intent: email, socials, external links, CV downloads.
+model Event {
+  id        BigInt   @id @default(autoincrement())
+  name      String
+  path      String
+  target    String?
+  visitorId String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([name, createdAt])
 }
 
 model Activity {

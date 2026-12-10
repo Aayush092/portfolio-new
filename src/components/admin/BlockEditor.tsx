@@ -3,7 +3,7 @@
 import { Icon, type IconName } from "@/components/Icon";
 import { blockId, newBlock, type Block, type BlockType } from "@/lib/content/blocks";
 import type { MediaDTO } from "@/lib/content/types";
-import { MediaPicker } from "./media";
+import { AltWarning, MediaPicker } from "./media";
 import { SortableList } from "./Sortable";
 import { Button, Field, Input, Menu, Segmented, Select, Switch, Textarea } from "./ui";
 
@@ -64,6 +64,7 @@ function BlockBody({ block, onChange, media, onMedia }: { block: Block; onChange
       return (
         <div className="stack" style={{ gap: 10 }}>
           <MediaPicker label="image" value={pick(block.mediaId)} onChange={(m) => { if (m) onMedia(m); onChange({ ...block, mediaId: m?.id ?? null }); }} />
+          <AltWarning media={pick(block.mediaId)} onFixed={onMedia} />
           <Input value={block.caption} placeholder="Caption (optional)" onChange={(e) => onChange({ ...block, caption: e.target.value })} aria-label="Caption" />
           <Segmented
             label="Image width"

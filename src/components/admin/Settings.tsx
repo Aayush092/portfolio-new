@@ -7,8 +7,9 @@ import { clearAnalytics } from "@/app/admin/actions/data";
 import { importSite, saveSitePart } from "@/app/admin/actions/site";
 import { Icon } from "@/components/Icon";
 import type { SiteData } from "@/lib/site/schema";
+import { Passkeys } from "./Passkeys";
 import { useToast } from "./Toaster";
-import { Badge, Button, ConfirmDialog, Dialog, Field, Input, PageHeader, Panel, SaveBar, Segmented, Tabs, ToggleRow, timeAgo, useDraft } from "./ui";
+import { Badge, Button, ChipInput, ConfirmDialog, Dialog, Field, Input, PageHeader, Panel, SaveBar, Segmented, Tabs, ToggleRow, timeAgo, useDraft } from "./ui";
 
 type Tab = "account" | "security" | "team" | "features" | "data";
 type SessionRow = { id: string; userAgent: string | null; ip: string | null; lastSeenAt: string; current: boolean };
@@ -187,6 +188,9 @@ export function Settings({
             </Panel>
           </div>
           <div className="span-6">
+            <Passkeys />
+          </div>
+          <div className="span-6">
             <Panel title="Where you're signed in">
               <div className="stack" style={{ gap: 0 }}>
                 {sessions.map((s) => (
@@ -254,6 +258,19 @@ export function Settings({
             <ToggleRow title="Contact form" hint="Messages land in your inbox. When off, only your email address shows." checked={f.value.contactForm} onChange={(v) => f.set({ ...f.value, contactForm: v })} />
             <ToggleRow title="Analytics" hint="Counts page views without cookies or third parties." checked={f.value.analytics} onChange={(v) => f.set({ ...f.value, analytics: v })} />
             <ToggleRow title="Respect Do Not Track" hint="Skip counting visitors whose browser asks not to be tracked." checked={f.value.respectDoNotTrack} onChange={(v) => f.set({ ...f.value, respectDoNotTrack: v })} disabled={!f.value.analytics} />
+          </Panel>
+          <Panel
+            title="Spam protection"
+            description="The contact form already drops bots, limits each visitor to 5 messages an hour and 15 a day, and scores messages for links, sales phrases and repeats. Messages that score high go to the Spam folder with the reasons, and you aren't emailed about them."
+          >
+            <Field label="Blocked words" optional hint="Any message containing one of these is treated as spam. Press Enter or comma after each.">
+              <ChipInput
+                label="Blocked words"
+                value={f.value.spamWords.split(",").map((w) => w.trim()).filter(Boolean)}
+                onChange={(words) => f.set({ ...f.value, spamWords: words.join(", ") })}
+                placeholder="crypto, guest post…"
+              />
+            </Field>
           </Panel>
           <SaveBar
             dirty={f.dirty}

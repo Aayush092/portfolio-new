@@ -10,7 +10,7 @@ import type { SiteData } from "@/lib/site/schema";
 import { useToast } from "./Toaster";
 import { Badge, Button, ChipInput, ConfirmDialog, Empty, Field, Input, PageHeader, Portal, Segmented, Textarea, ToggleRow, timeAgo, useDraft } from "./ui";
 
-export type MessageDTO = { id: string; name: string; email: string; body: string; timing: string | null; budget: string | null; status: "NEW" | "READ" | "ARCHIVED" | "SPAM"; starred: boolean; createdAt: string };
+export type MessageDTO = { id: string; name: string; email: string; body: string; timing: string | null; budget: string | null; status: "NEW" | "READ" | "ARCHIVED" | "SPAM"; starred: boolean; spamReason?: string | null; createdAt: string };
 type Folder = "inbox" | "starred" | "archived" | "spam";
 
 function FormSettings({ initial, onClose }: { initial: SiteData["contact"]; onClose: () => void }) {
@@ -188,6 +188,11 @@ export function Inbox({ initial, contact, openId }: { initial: MessageDTO[]; con
                       {msg.status === "SPAM" && <Badge tone="danger">Spam</Badge>}
                       {msg.status === "ARCHIVED" && <Badge>Archived</Badge>}
                     </div>
+                    {msg.status === "SPAM" && msg.spamReason && (
+                      <p className="muted small" style={{ marginTop: 8 }}>
+                        Flagged because: {msg.spamReason}. If it&apos;s genuine, move it to the inbox.
+                      </p>
+                    )}
                   </div>
                   <div className="row" style={{ flexWrap: "wrap" }}>
                     <a className="b b--primary" href={`mailto:${msg.email}?subject=${encodeURIComponent("Re: your message")}&body=${encodeURIComponent(`\n\n> ${msg.body.split("\n").join("\n> ")}`)}`}>

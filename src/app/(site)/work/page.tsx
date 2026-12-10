@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Footer, Nav } from "@/components/site/Chrome";
+import { JsonLd } from "@/components/site/JsonLd";
+import { workIndexGraph } from "@/lib/seo/structured";
 import { Media } from "@/components/site/Media";
 import { getSiteContext } from "@/lib/site/context";
 import { Words } from "@/components/site/Text";
@@ -22,6 +24,7 @@ export default async function WorkPage() {
 
   return (
     <>
+      <JsonLd data={workIndexGraph(ctx)} />
       <Nav ctx={ctx} onHome={false} />
       <main id="main">
         <header className="wrap wp-head">

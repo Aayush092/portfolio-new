@@ -20,16 +20,18 @@ export function Words({ text, start = 0 }: { text: string; start?: number }) {
   );
 }
 
-/** Link text whose letters roll up to reveal a copy of themselves on hover. Screen readers get the plain text. */
+/**
+ * Link text whose letters roll up to reveal a copy of themselves on hover. The visible letters are
+ * drawn with CSS generated content, so copying the text, screen readers and search engines all
+ * get the plain words once, from the visually hidden copy.
+ */
 export function Roll({ text }: { text: string }) {
   return (
     <>
       <span className="sr-only">{text}</span>
       <span className="roll" aria-hidden="true">
         {Array.from(text).map((c, i) => (
-          <span key={i} className={c === " " ? "rl rl-sp" : "rl"} data-c={c} style={{ "--i": i } as CSSProperties}>
-            {c}
-          </span>
+          <span key={i} className={c === " " ? "rl rl-sp" : "rl"} data-c={c} style={{ "--i": i } as CSSProperties} />
         ))}
       </span>
     </>

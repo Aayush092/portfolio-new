@@ -4,8 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { logout } from "@/app/admin/actions/auth";
+import { createPost } from "@/app/admin/actions/posts";
 import { createProject } from "@/app/admin/actions/projects";
-import { discardSiteDraft, publishSite } from "@/app/admin/actions/site";
+import { discardSiteDraft, publishSite, undoLastPublish } from "@/app/admin/actions/site";
 import { PART_LABELS } from "@/app/admin/actions/_util";
 import { Icon, type IconName } from "@/components/Icon";
 import { StorageCtx } from "./media";
@@ -56,6 +57,7 @@ export function Shell({ user, changed, unread, site, projects, storage, children
       label: "Content",
       items: [
         { href: "/admin/projects", label: "Projects", icon: "folder" },
+        { href: "/admin/notes", label: "Writing", icon: "pencil" },
         { href: "/admin/profile", label: "Profile", icon: "user" },
         { href: "/admin/services", label: "Services", icon: "briefcase" },
         { href: "/admin/experience", label: "Experience", icon: "history" },
@@ -64,7 +66,13 @@ export function Shell({ user, changed, unread, site, projects, storage, children
     },
     { label: "Design", items: [{ href: "/admin/theme", label: "Theme", icon: "palette" }, { href: "/admin/layout", label: "Layout", icon: "layout" }] },
     { label: "Audience", items: [{ href: "/admin/inbox", label: "Inbox", icon: "inbox", badge: unread }, { href: "/admin/seo", label: "SEO", icon: "globe" }] },
-    { label: "System", items: [{ href: "/admin/settings", label: "Settings", icon: "settings" }] },
+    {
+      label: "System",
+      items: [
+        { href: "/admin/history", label: "History", icon: "layers" },
+        { href: "/admin/settings", label: "Settings", icon: "settings" },
+      ],
+    },
   ];
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(href + "/"));
 
@@ -98,7 +106,15 @@ export function Shell({ user, changed, unread, site, projects, storage, children
     startPublish(async () => {
       const r = await publishSite();
       if (!r.ok) return toast.error("Couldn't publish", r.error);
-      toast.ok("Published", "Your changes are live on the site.");
+      toast.ok("Published", "Your changes are live on the site.", {
+        label: "Undo",
+        run: async () => {
+          const u = await undoLastPublish();
+          if (!u.ok) return toast.error("Couldn't undo", u.error);
+          toast.ok("Publish undone", "The site is back to how it was.");
+          router.refresh();
+        },
+      });
       setJustPublished(true);
       setTimeout(() => setJustPublished(false), 2200);
       router.refresh();
@@ -278,6 +294,7 @@ function AdminCommand({ open, onClose, groups, projects, onPublish, onToggleThem
     return [
       ...groups.flatMap((g) => g.items.map((i) => ({ id: i.href, label: i.label, group: "Go to", icon: i.icon, run: go(i.href) }))),
       { id: "new", label: "New project", group: "Actions", icon: "plus", run: () => createProject() },
+      { id: "new-note", label: "New note", group: "Actions", icon: "pencil", run: () => createPost() },
       { id: "publish", label: "Publish changes", group: "Actions", icon: "send", run: onPublish },
       { id: "preview", label: "Preview site", group: "Actions", icon: "eye", run: () => window.open("/api/preview?path=/", "_blank") },
       { id: "theme", label: "Switch admin light/dark", group: "Actions", icon: "moon", run: onToggleTheme },

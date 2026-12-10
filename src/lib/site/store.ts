@@ -9,7 +9,7 @@ import { normalizeSite } from "./normalize";
 import { SITE_PART_SCHEMAS, type EditableSiteKey, type SiteData } from "./schema";
 
 export const CONFIG_ID = "main";
-export const TAGS = { site: "site", projects: "projects", media: "media" } as const;
+export const TAGS = { site: "site", projects: "projects", media: "media", posts: "posts" } as const;
 
 function asJson(value: unknown) {
   return value as Prisma.InputJsonValue;
@@ -75,22 +75,57 @@ function stable(v: unknown) {
   return JSON.stringify(v);
 }
 
+/** Which editable parts differ between two copies of the site. */
+export function changedParts(a: SiteData, b: SiteData) {
+  return (Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]).filter((k) => stable(a[k]) !== stable(b[k]));
+}
+
 export async function getDraftStatus() {
   const row = await readRow();
   const draft = normalizeSite(row.draft);
   const published = normalizeSite(row.published);
-  const changed = (Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]).filter((k) => stable(draft[k]) !== stable(published[k]));
-  return { changed, publishedAt: row.publishedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() };
+  return { changed: changedParts(draft, published), publishedAt: row.publishedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() };
 }
 
-export async function publishDraft() {
+const KEEP_VERSIONS = 50;
+
+function bustPublic() {
+  // Publishing refreshes everything public, so the owner never sees a stale project list
+  // after publishing (projects edited outside the editor are otherwise cached for an hour).
+  revalidateTag(TAGS.site, { expire: 0 });
+  revalidateTag(TAGS.projects, { expire: 0 });
+  revalidateTag(TAGS.media, { expire: 0 });
+  revalidateTag(TAGS.posts, { expire: 0 });
+}
+
+/** Makes the draft live, and keeps a snapshot of it in the publish history. */
+export async function publishDraft(opts: { userId?: string | null; note?: string } = {}) {
   const row = await readRow();
   const draft = normalizeSite(row.draft);
-  await db.siteConfig.update({
-    where: { id: CONFIG_ID },
-    data: { published: asJson(draft), draft: asJson(draft), publishedAt: new Date() },
+  const published = normalizeSite(row.published);
+  const changed = changedParts(draft, published);
+  await db.$transaction(async (tx) => {
+    // The first publish with history also keeps what was live before it, so it can be undone.
+    if ((await tx.siteVersion.count()) === 0) {
+      await tx.siteVersion.create({ data: { data: asJson(published), changed: [], note: "What was live before history started", createdAt: row.publishedAt ?? new Date(Date.now() - 1000) } });
+    }
+    await tx.siteConfig.update({ where: { id: CONFIG_ID }, data: { published: asJson(draft), draft: asJson(draft), publishedAt: new Date() } });
+    await tx.siteVersion.create({ data: { data: asJson(draft), changed, note: opts.note ?? "", userId: opts.userId ?? null } });
   });
-  revalidateTag(TAGS.site, { expire: 0 });
+  const old = await db.siteVersion.findMany({ orderBy: { createdAt: "desc" }, skip: KEEP_VERSIONS, select: { id: true } });
+  if (old.length) await db.siteVersion.deleteMany({ where: { id: { in: old.map((v) => v.id) } } });
+  bustPublic();
+  return { changed };
+}
+
+/** Puts an earlier version back: as unpublished changes to review, or live straight away. */
+export async function restoreVersion(id: string, opts: { publish: boolean; userId?: string | null; note?: string }) {
+  const version = await db.siteVersion.findUniqueOrThrow({ where: { id } });
+  const data = normalizeSite(version.data);
+  await db.siteConfig.update({ where: { id: CONFIG_ID }, data: { draft: asJson(data) } });
+  if (!opts.publish) return { changed: changedParts(data, normalizeSite((await readRow()).published)) };
+  // The date is stored as {{ISO}} so the admin can show it in the editor's own time zone.
+  return publishDraft({ userId: opts.userId, note: opts.note ?? `Rolled back to the version from {{${version.createdAt.toISOString()}}}` });
 }
 
 export async function discardDraft() {

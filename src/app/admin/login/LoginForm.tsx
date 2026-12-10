@@ -1,17 +1,80 @@
 "use client";
 
+import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication, WebAuthnAbortService } from "@simplewebauthn/browser";
 import { AnimatePresence, motion } from "motion/react";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { login, verifyLoginCode, type LoginState } from "@/app/admin/actions/auth";
+import { passkeyLoginOptions, verifyPasskeyLogin } from "@/app/admin/actions/passkeys";
 import { Field, Input } from "@/components/admin/ui";
 import { Icon } from "@/components/Icon";
+
+/** Signs in with a passkey. With autofill, the browser offers saved passkeys in the email field. */
+async function passkeySignIn(autofill: boolean) {
+  const opts = await passkeyLoginOptions();
+  if (!opts.ok) throw new Error(opts.error);
+  const response = await startAuthentication({ optionsJSON: opts.data, useBrowserAutofill: autofill });
+  const r = await verifyPasskeyLogin(response);
+  if (!r.ok) throw new Error(r.error);
+  window.location.assign("/admin");
+}
+
+function quietError(err: unknown) {
+  const name = (err as { name?: string })?.name;
+  // Closing the browser's passkey prompt, or switching to the button, isn't an error worth showing.
+  return name === "NotAllowedError" || name === "AbortError";
+}
+
+function PasskeyButton({ onError }: { onError: (message: string) => void }) {
+  const [supported, setSupported] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!browserSupportsWebAuthn()) return;
+    setSupported(true);
+    let live = true;
+    browserSupportsWebAuthnAutofill().then((ok) => {
+      if (ok && live) passkeySignIn(true).catch((err) => !quietError(err) && onError((err as Error).message));
+    });
+    return () => {
+      live = false;
+      WebAuthnAbortService.cancelCeremony();
+    };
+  }, [onError]);
+  if (!supported) return null;
+  return (
+    <>
+      <div className="login-or" role="separator">
+        <span>or</span>
+      </div>
+      <button
+        type="button"
+        className="b b--lg"
+        style={{ width: "100%" }}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          onError("");
+          try {
+            await passkeySignIn(false);
+          } catch (err) {
+            if (!quietError(err)) onError((err as Error).message);
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <span className="b-spin" /> : <Icon name="key" size={17} />}
+        {busy ? "Waiting for your passkey…" : "Sign in with a passkey"}
+      </button>
+    </>
+  );
+}
 
 export function LoginForm({ initialStep }: { initialStep: "password" | "totp" }) {
   const [pwState, pwAction, pwPending] = useActionState<LoginState, FormData>(login, { step: initialStep });
   const [codeState, codeAction, codePending] = useActionState<LoginState, FormData>(verifyLoginCode, { step: "totp" });
   const [show, setShow] = useState(false);
+  const [passkeyError, setPasskeyError] = useState("");
   const step = codeState.error && codeState.step === "password" ? "password" : pwState.step;
-  const error = step === "totp" ? codeState.error : (codeState.step === "password" ? codeState.error : undefined) || pwState.error;
+  const error = step === "totp" ? codeState.error : passkeyError || (codeState.step === "password" ? codeState.error : undefined) || pwState.error;
 
   return (
     <div className="login-form">
@@ -27,7 +90,7 @@ export function LoginForm({ initialStep }: { initialStep: "password" | "totp" })
                 </p>
               )}
               <Field label="Email" htmlFor="email">
-                <Input id="email" name="email" type="email" autoComplete="username" defaultValue={pwState.email} required autoFocus />
+                <Input id="email" name="email" type="email" autoComplete="username webauthn" defaultValue={pwState.email} required autoFocus />
               </Field>
               <Field label="Password" htmlFor="password">
                 <div className="in-group">
@@ -41,6 +104,7 @@ export function LoginForm({ initialStep }: { initialStep: "password" | "totp" })
                 {pwPending ? <span className="b-spin" /> : null}
                 {pwPending ? "Signing in…" : "Sign in"}
               </button>
+              <PasskeyButton onError={setPasskeyError} />
             </div>
           </motion.form>
         ) : (

@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { normalizeSite } from "@/lib/site/normalize";
 import { SITE_PART_SCHEMAS, ThemeSchema, type EditableSiteKey, type SiteData } from "@/lib/site/schema";
-import { discardDraft, getDraftSite, getDraftStatus, publishDraft, replaceDraft, saveDraftPart } from "@/lib/site/store";
+import { discardDraft, getDraftSite, getDraftStatus, publishDraft, replaceDraft, restoreVersion, saveDraftPart } from "@/lib/site/store";
 import { getPreset } from "@/lib/theme/presets";
 import { PART_LABELS, run } from "./_util";
 
@@ -26,11 +26,34 @@ export async function saveSitePart<K extends EditableSiteKey>(key: K, value: Sit
 export async function publishSite() {
   return run(async () => {
     const user = await assertUser();
-    const status = await getDraftStatus();
-    await publishDraft();
+    const { changed } = await publishDraft({ userId: user.id });
     revalidatePath("/", "layout");
-    await logActivity(user.id, "Published the site", status.changed.map((k) => PART_LABELS[k]).join(", "));
+    await logActivity(user.id, "Published the site", changed.map((k) => PART_LABELS[k]).join(", "));
     return { publishedAt: new Date().toISOString() };
+  });
+}
+
+/** Puts an earlier version back, either as unpublished changes or live straight away. */
+export async function restoreSiteVersion(id: string, publish: boolean) {
+  return run(async () => {
+    const user = await assertUser();
+    const { changed } = await restoreVersion(id, { publish, userId: user.id });
+    revalidatePath(publish ? "/" : "/admin", "layout");
+    await logActivity(user.id, publish ? "Rolled the site back" : "Restored an earlier version as a draft", changed.map((k) => PART_LABELS[k]).join(", "));
+    return { changed };
+  });
+}
+
+/** Reverts the most recent publish by making the version before it live again. */
+export async function undoLastPublish() {
+  return run(async () => {
+    const user = await assertUser();
+    const [, previous] = await db.siteVersion.findMany({ orderBy: { createdAt: "desc" }, take: 2, select: { id: true } });
+    if (!previous) throw new Error("There's no earlier version to go back to.");
+    const { changed } = await restoreVersion(previous.id, { publish: true, userId: user.id, note: "Undid the last publish" });
+    revalidatePath("/", "layout");
+    await logActivity(user.id, "Undid the last publish", changed.map((k) => PART_LABELS[k]).join(", "));
+    return { changed };
   });
 }
 

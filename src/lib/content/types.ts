@@ -12,6 +12,9 @@ export type MediaDTO = {
   caption: string;
   focalX: number;
   focalY: number;
+  blurData: string | null;
+  /** Size before the upload clean-up, when it shrank the file. */
+  originalSize: number | null;
   createdAt: string;
 };
 
@@ -40,4 +43,22 @@ export type ProjectDTO = {
   seoDescription: string | null;
   publishedAt: string | null;
   updatedAt: string;
+};
+
+export type PostDTO = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  blocks: Block[];
+  tags: string[];
+  cover: MediaDTO | null;
+  status: "DRAFT" | "PUBLISHED";
+  seoTitle: string | null;
+  seoDescription: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  createdAt: string;
+  /** Estimated reading time in minutes, from the words in its blocks. */
+  minutes: number;
 };

@@ -94,6 +94,22 @@ export const SECTION_DEFS: Record<SectionType, SectionDef> = {
       { key: "allLinkLabel", label: "Link label", kind: "text", default: "See all work" },
     ],
   },
+  notes: {
+    type: "notes",
+    label: "Notes",
+    description: "Your latest writing, newest first. Hidden until you publish a note.",
+    repeatable: false,
+    variants: [
+      { id: "list", label: "List", description: "Date, title and a line about each note, in rows." },
+      { id: "cards", label: "Cards", description: "Cards with cover images, in a grid." },
+    ],
+    defaults: { title: "Writing", intro: "Short notes on things I've built, broken and learned.", anchor: "notes", variant: "list" },
+    fields: [
+      { key: "limit", label: "Notes to show", kind: "number", default: 3, min: 1, max: 12 },
+      { key: "showAllLink", label: "Link to all notes", kind: "toggle", default: true },
+      { key: "allLinkLabel", label: "Link label", kind: "text", default: "Read all notes" },
+    ],
+  },
   services: {
     type: "services",
     label: "Services",

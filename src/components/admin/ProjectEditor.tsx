@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { readableOn } from "@/lib/color";
 import type { MediaDTO, ProjectDTO } from "@/lib/content/types";
 import { BlockEditor } from "./BlockEditor";
-import { MediaPicker } from "./media";
+import { AltWarning, MediaPicker } from "./media";
 import { useToast } from "./Toaster";
 import { Badge, Button, ChipInput, ColorField, ConfirmDialog, Field, Input, Panel, SaveBar, Segmented, Textarea, ToggleRow, timeAgo, useDraft } from "./ui";
 
@@ -146,6 +146,7 @@ export function ProjectEditor({ project, media: initialMedia, siteUrl, suggestio
               <Field label="Cover image">
                 <MediaPicker label="cover image" value={f.coverId ? (media[f.coverId] ?? null) : null} onChange={(m) => { if (m) addMedia(m); d.set({ ...f, coverId: m?.id ?? null }); }} />
               </Field>
+              <AltWarning media={f.coverId ? media[f.coverId] : null} onFixed={addMedia} />
             </div>
           </Panel>
 

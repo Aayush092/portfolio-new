@@ -3,7 +3,7 @@ import type { SiteContext } from "./context";
 import { isExternal, resolveHref } from "./render";
 
 export function buildCommandItems(ctx: SiteContext): CommandItem[] {
-  const { site, projects, cv } = ctx;
+  const { site, projects, posts, cv } = ctx;
   const items: CommandItem[] = projects.map((p) => ({
     id: `p-${p.id}`,
     group: "Work",
@@ -20,6 +20,10 @@ export function buildCommandItems(ctx: SiteContext): CommandItem[] {
     items.push({ id: `n-${n.id}`, group: "Pages", label: n.label, href, icon: "hash", external: isExternal(href) });
   }
   items.push({ id: "all-work", group: "Pages", label: "All work", hint: `${projects.length} projects`, href: "/work", icon: "folder" });
+  if (posts.length) {
+    items.push({ id: "all-notes", group: "Pages", label: "Writing", hint: `${posts.length} ${posts.length === 1 ? "note" : "notes"}`, href: "/notes", icon: "pencil" });
+    for (const p of posts.slice(0, 12)) items.push({ id: `w-${p.id}`, group: "Writing", label: p.title, hint: p.excerpt, meta: `${p.minutes} min`, href: `/notes/${p.slug}`, icon: "text" });
+  }
 
   if (site.profile.email) items.push({ id: "copy-email", group: "Actions", label: "Copy email address", hint: site.profile.email, icon: "copy", action: "copy-email" });
   if (site.profile.email) items.push({ id: "write-email", group: "Actions", label: "Write an email", hint: site.profile.email, icon: "mail", href: `mailto:${site.profile.email}`, external: true });

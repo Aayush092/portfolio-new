@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { listMedia, registerBlobMedia } from "@/app/admin/actions/media";
+import { listMedia, registerBlobMedia, updateMedia } from "@/app/admin/actions/media";
 import { Icon } from "@/components/Icon";
 import type { MediaDTO } from "@/lib/content/types";
 import { useToast } from "./Toaster";
@@ -120,6 +120,44 @@ export function Thumb({ media, className = "", style }: { media: MediaDTO | null
         </span>
       )}
     </span>
+  );
+}
+
+/** Images with meaning need a description for screen readers and search engines. */
+export function needsAlt(m: MediaDTO | null | undefined) {
+  return !!m && m.mimeType.startsWith("image/") && !m.alt.trim();
+}
+
+/** A nudge under an image picker when the chosen image has no description, with a quick fix in place. */
+export function AltWarning({ media, onFixed }: { media: MediaDTO | null | undefined; onFixed?: (m: MediaDTO) => void }) {
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const toast = useToast();
+  if (!media || !needsAlt(media) || done === media.id) return null;
+  const save = async () => {
+    if (!text.trim()) return;
+    setSaving(true);
+    const r = await updateMedia(media.id, { alt: text.trim() });
+    setSaving(false);
+    if (!r.ok) return toast.error("Couldn't save the description", r.error);
+    setDone(media.id);
+    setText("");
+    onFixed?.(r.data);
+    toast.ok("Description saved", "It's used everywhere this image appears.");
+  };
+  return (
+    <div className="alt-warn" role="note">
+      <p>
+        <Icon name="alert" size={15} /> This image has no description. Screen readers and search engines can&apos;t see it.
+      </p>
+      <div className="row" style={{ gap: 6 }}>
+        <input className="in" value={text} placeholder="Describe what the image shows" aria-label="Image description" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), save())} />
+        <Button size="sm" loading={saving} disabled={!text.trim()} onClick={save}>
+          Save
+        </Button>
+      </div>
+    </div>
   );
 }
 

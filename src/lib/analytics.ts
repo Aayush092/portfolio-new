@@ -37,3 +37,34 @@ export function cleanPath(path: unknown) {
   if (path.startsWith("/admin") || path.startsWith("/api")) return null;
   return path.split("?")[0].split("#")[0].slice(0, 200) || "/";
 }
+
+const SOURCES: [RegExp, string][] = [
+  [/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave|startpage|qwant)\./, "Search"],
+  [/(^|\.)(linkedin\.com|lnkd\.in)$/, "LinkedIn"],
+  [/(^|\.)github\.com$/, "GitHub"],
+  [/(^|\.)(twitter\.com|x\.com|t\.co)$/, "X"],
+  [/(^|\.)news\.ycombinator\.com$/, "Hacker News"],
+  [/(^|\.)reddit\.com$/, "Reddit"],
+  [/(^|\.)(facebook\.com|instagram\.com|threads\.net|bsky\.app|mastodon\.social)$/, "Social"],
+  [/(^|\.)(mail\.google\.com|outlook\.live\.com|outlook\.office\.com|mail\.yahoo\.com)$/, "Email"],
+  [/(^|\.)(chatgpt\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/, "AI assistants"],
+];
+
+/** Groups a visit by where it came from: a campaign tag wins, then the referring site, else Direct. */
+export function classifySource(refHost: string | null, utmSource?: string | null) {
+  const tag = utmSource?.trim().toLowerCase();
+  if (tag) {
+    for (const [re, label] of SOURCES) if (re.test(`${tag}.com`) || re.test(tag)) return label;
+    return tag.slice(0, 40).replace(/^./, (c) => c.toUpperCase());
+  }
+  if (!refHost) return "Direct";
+  for (const [re, label] of SOURCES) if (re.test(refHost)) return label;
+  return "Other sites";
+}
+
+export const EVENT_NAMES = ["email", "outbound", "download"] as const;
+export type EventName = (typeof EVENT_NAMES)[number];
+
+export function isViewId(v: unknown): v is string {
+  return typeof v === "string" && /^[a-f0-9-]{16,40}$/i.test(v);
+}

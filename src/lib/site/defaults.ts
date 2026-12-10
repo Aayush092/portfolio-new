@@ -108,6 +108,7 @@ export const DEFAULT_SITE: SiteData = {
     analytics: true,
     contactForm: true,
     respectDoNotTrack: true,
+    spamWords: "",
   },
   theme: poster.theme,
 };

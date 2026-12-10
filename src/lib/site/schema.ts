@@ -74,7 +74,7 @@ export const ThemeSchema = z.object({
 });
 export type ThemeTokens = z.infer<typeof ThemeSchema>;
 
-export const SECTION_TYPES = ["hero", "marquee", "work", "services", "about", "experience", "contact", "text", "cta"] as const;
+export const SECTION_TYPES = ["hero", "marquee", "work", "services", "about", "experience", "notes", "contact", "text", "cta"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
 export const SectionSchema = z.object({
@@ -196,6 +196,8 @@ export const FeaturesSchema = z.object({
   analytics: z.boolean(),
   contactForm: z.boolean(),
   respectDoNotTrack: z.boolean(),
+  /** Comma-separated words that mark a contact message as spam. */
+  spamWords: z.string().max(2000),
 });
 
 export const SiteSchema = z.object({

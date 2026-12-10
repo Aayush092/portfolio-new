@@ -48,6 +48,7 @@ export function Media({
       sizes={sizes}
       priority={priority}
       style={{ objectPosition }}
+      {...(media.blurData ? { placeholder: "blur" as const, blurDataURL: media.blurData } : {})}
     />
   );
 }
