@@ -16,3 +16,6 @@ next-env.d.ts
 
 .DS_Store
 .vercel
+
+# Full database backups (npm run db:export:full): accounts, messages, analytics
+/backups
