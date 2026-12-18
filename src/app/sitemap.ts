@@ -1,16 +1,13 @@
 import type { MetadataRoute } from "next";
-import { db } from "@/lib/db";
+import { getPublishedPosts, getPublishedProjects } from "@/lib/content/queries";
 import { siteUrl } from "@/lib/site-url";
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const none = () => [] as { slug: string; updatedAt: Date }[];
-  const [posts, projects] = await Promise.all([
-    db.post.findMany({ where: { status: "PUBLISHED", publishedAt: { lte: new Date() } }, select: { slug: true, updatedAt: true } }).catch(none),
-    db.project.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true } }).catch(none),
-  ]);
+  // The same cached lists the pages use, so publishing refreshes the sitemap along with them.
+  const [posts, projects] = await Promise.all([getPublishedPosts().catch(() => []), getPublishedProjects().catch(() => [])]);
   return [
     { url: `${base}/`, changeFrequency: "monthly", priority: 1 },
     { url: `${base}/work`, changeFrequency: "monthly", priority: 0.8 },
