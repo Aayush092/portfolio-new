@@ -18,7 +18,7 @@ You need Node 20 or newer and Docker.
 git clone <this repository> portfolio && cd portfolio
 cp .env.example .env          # then fill in the values
 npm install
-npm run db:up                 # Postgres in Docker on port 5433
+npm run db:up                 # Postgres in Docker on port 5434
 npm run db:deploy             # creates the tables from prisma/migrations
 npm run db:import             # loads the content from prisma/data
 npm run dev                   # http://localhost:3100
@@ -116,7 +116,7 @@ Importing replaces tables, so the import refuses any database that isn't on this
 
 - **Prisma Studio** (browse and edit rows in the browser): `npm run db:studio`
 - **SQL shell** (no password needed): `docker exec -it portfolio-db psql -U portfolio -d portfolio`. Table names are capitalised, so quote them: `select title, status from "Project";`
-- **A database app** (TablePlus, DBeaver, Postico, pgAdmin): host `localhost`, port `5433`, database and user `portfolio`, password `POSTGRES_PASSWORD` from `.env`
+- **A database app** (TablePlus, DBeaver, Postico, pgAdmin): host `localhost`, port `5434`, database and user `portfolio`, password `POSTGRES_PASSWORD` from `.env`
 
 Public pages are cached for up to an hour and refreshed when you publish. A change made directly in the database may not show until then; use the admin where you can.
 
