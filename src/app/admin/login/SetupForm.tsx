@@ -5,7 +5,7 @@ import { setupOwner, type LoginState } from "@/app/admin/actions/auth";
 import { Field, Input } from "@/components/admin/ui";
 import { Icon } from "@/components/Icon";
 
-export function SetupForm() {
+export function SetupForm({ needsKey }: { needsKey: boolean }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(setupOwner, { step: "password" });
   return (
     <form className="login-form" action={action}>
@@ -29,6 +29,11 @@ export function SetupForm() {
         <Field label="Password" htmlFor="password" hint="At least 12 characters. A short sentence works well.">
           <Input id="password" name="password" type="password" autoComplete="new-password" required />
         </Field>
+        {needsKey && (
+          <Field label="Setup key" htmlFor="setupKey" hint="The ADMIN_SETUP_KEY you set when deploying. It proves this site is yours.">
+            <Input id="setupKey" name="setupKey" type="password" autoComplete="off" required />
+          </Field>
+        )}
         <button className="b b--primary b--lg" type="submit" disabled={pending} style={{ width: "100%" }}>
           {pending ? <span className="b-spin" /> : null}
           Create account and sign in

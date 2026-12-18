@@ -5,6 +5,10 @@
  *   npm run db:export:full          every table  → backups/<date-time>/ (never commit this)
  *   npm run db:import               load prisma/data/ into the database in DATABASE_URL
  *   npm run db:import -- <folder>   load another export, such as a full backup
+ *   npm run live:push               replace the live site's content with this computer's
+ *   npm run live:backup             every table and file of the live site → backups/live-<date-time>/
+ *
+ * The live commands read the live database's address from .env.live.local (docs/DEPLOYMENT.md).
  *
  * Content is what the site is built from: settings and their publish history, projects, notes,
  * media records with their uploaded files, and saved themes. A full export adds what must stay
@@ -18,9 +22,12 @@
  * Only the pg driver is used (no pg_dump), so it works the same against the Docker database or a
  * hosted one.
  */
+import { randomBytes } from "node:crypto";
 import { cp, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { config } from "dotenv";
+import { createInterface } from "node:readline/promises";
+import { put } from "@vercel/blob";
+import { config, parse } from "dotenv";
 import { Client } from "pg";
 
 config({ quiet: true });
@@ -46,15 +53,17 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function client() {
-  const url = process.env.DATABASE_URL;
+/** These scripts hold one transaction open, so they prefer a direct connection over a pooled one. */
+const databaseUrl = () => process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+
+function client(url = databaseUrl()) {
   if (!url) fail("DATABASE_URL is not set. Copy .env.example to .env and fill it in.");
   return new Client({ connectionString: url });
 }
 
-function isLocalDatabase() {
+function isLocalDatabase(url = databaseUrl()) {
   try {
-    const host = new URL(process.env.DATABASE_URL ?? "").hostname.replace(/^\[|\]$/g, "");
+    const host = new URL(url ?? "").hostname.replace(/^\[|\]$/g, "");
     return { local: ["localhost", "127.0.0.1", "::1"].includes(host), host };
   } catch {
     return { local: false, host: "an unreadable DATABASE_URL" };
@@ -147,19 +156,18 @@ async function latestMigration(db: Client) {
 
 // ---------------------------------------------------------------- export
 
-async function exportData(kind: Kind) {
-  const db = client();
+/** Opens one read-only snapshot, so every table is read from the same moment. */
+async function snapshot(db: Client) {
   await db.connect();
-  // One read-only snapshot, so every table is from the same moment.
   await db.query("begin isolation level repeatable read read only");
   await db.query("set local datestyle = 'ISO, YMD'");
-
   const migration = await latestMigration(db).catch(() => null);
   if (!migration) fail("This database has no applied migrations, so there is nothing to export. Run `npm run db:deploy` first.");
+  return { migration, present: await tableNames(db) };
+}
 
-  const present = await tableNames(db);
-  const tables = kind === "full" ? present : CONTENT_TABLES.filter((t) => present.includes(t));
-  const unknown = present.filter((t) => !CONTENT_TABLES.includes(t) && !PRIVATE_TABLES.includes(t));
+/** The given tables as SQL: one INSERT per row, parents before the tables that point at them. */
+async function dump(db: Client, tables: string[]) {
   const fks = await foreignKeys(db);
   const ordered = parentsFirst(tables, fks);
 
@@ -191,15 +199,25 @@ async function exportData(kind: Kind) {
       );
     }
   }
+  return { ordered, body, counts, sequences };
+}
 
+async function exportData(kind: Kind, from?: { url: string; folder: string }) {
+  const db = client(from?.url);
+  const { migration, present } = await snapshot(db);
+  const tables = kind === "full" ? present : CONTENT_TABLES.filter((t) => present.includes(t));
+  const unknown = present.filter((t) => !CONTENT_TABLES.includes(t) && !PRIVATE_TABLES.includes(t));
+  const { ordered, body, counts, sequences } = await dump(db, tables);
+
+  const hosted = from && tables.includes("Media") ? (await db.query<{ pathname: string; url: string }>(`select pathname, url from "Media" where driver = 'vercel-blob' order by pathname`)).rows : [];
   const files = tables.includes("Media")
     ? (await db.query<{ pathname: string }>(`select pathname from "Media" where driver = 'local' order by pathname`)).rows.map((r) => r.pathname)
     : [];
   await db.query("commit");
   await db.end();
 
-  const stamp = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "-").replace(":", "");
-  const dir = kind === "content" ? CONTENT_DIR : path.join(BACKUP_DIR, stamp);
+  const stamp = new Date().toLocaleString("sv-SE").slice(0, from ? 19 : 16).replace(" ", "-").replaceAll(":", "");
+  const dir = kind === "content" ? CONTENT_DIR : path.join(BACKUP_DIR, from ? `${from.folder}-${stamp}` : stamp);
   await mkdir(dir, { recursive: true });
 
   const left = present.filter((t) => !tables.includes(t));
@@ -224,23 +242,34 @@ async function exportData(kind: Kind) {
   const missing: string[] = [];
   let bytes = 0;
   for (const key of files) {
-    const from = inside(UPLOADS, key);
+    const source = inside(UPLOADS, key);
     const to = inside(uploadsOut, key);
-    if (!from || !to || !(await exists(from))) {
+    if (!source || !to || !(await exists(source))) {
       missing.push(key);
       continue;
     }
     await mkdir(path.dirname(to), { recursive: true });
-    await copyFile(from, to);
+    await copyFile(source, to);
+    bytes += (await stat(to)).size;
+  }
+  for (const f of hosted) {
+    const to = inside(uploadsOut, f.pathname);
+    const res = to && (await fetch(f.url, { signal: AbortSignal.timeout(60_000) }).catch(() => null));
+    if (!to || !res || !res.ok) {
+      missing.push(f.pathname);
+      continue;
+    }
+    await mkdir(path.dirname(to), { recursive: true });
+    await writeFile(to, Buffer.from(await res.arrayBuffer()));
     bytes += (await stat(to)).size;
   }
 
   const rel = (p: string) => path.relative(ROOT, p);
   console.log(`\nWrote ${rel(sqlFile)}`);
   console.log(`  ${counts.join(", ")}`);
-  console.log(`  ${files.length - missing.length} uploaded files copied to ${rel(uploadsOut)}/ (${(bytes / 1024).toFixed(0)} KB)`);
+  console.log(`  ${files.length + hosted.length - missing.length} uploaded files copied to ${rel(uploadsOut)}/ (${(bytes / 1024).toFixed(0)} KB)`);
   if (left.length) console.log(`  Not included: ${left.join(", ")}`);
-  if (missing.length) console.warn(`\n  ${missing.length} media files are in the database but missing from storage/uploads:\n    ${missing.join("\n    ")}`);
+  if (missing.length) console.warn(`\n  ${missing.length} media files are in the database but couldn't be copied:\n    ${missing.join("\n    ")}`);
   if (unknown.length && kind === "content") {
     console.warn(`\n  New tables not in either list in scripts/db-data.ts: ${unknown.join(", ")}.\n  Add each to CONTENT_TABLES (site content) or PRIVATE_TABLES (keep out of git).`);
   }
@@ -305,6 +334,138 @@ async function importData(source: string | undefined, allowRemote: boolean) {
   console.log("");
 }
 
+// ---------------------------------------------------------------- live site
+
+/** Keys of the live site. Git ignores this file, and Next.js doesn't load it (it would load .env.production.local). */
+const LIVE_FILE = ".env.live.local";
+const PUSHED = "Content pushed from a computer";
+/** Entries in the live site's activity log that don't change content. */
+const NOT_CONTENT = "^(Signed in|Created the owner|Changed password|Turned (on|off) two-step|(Added|Removed) a (passkey|team)|Cleared analytics)";
+
+async function liveSettings() {
+  const file = path.join(ROOT, LIVE_FILE);
+  if (!(await exists(file))) fail(`${LIVE_FILE} doesn't exist. Create it with DATABASE_URL_UNPOOLED, BLOB_READ_WRITE_TOKEN and SITE_URL of the live site. docs/DEPLOYMENT.md shows where to find them.`);
+  const env = parse(await readFile(file, "utf8"));
+  const url = env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
+  if (!url) fail(`${LIVE_FILE} has no DATABASE_URL_UNPOOLED.`);
+  if (/-pooler\./.test(url)) fail(`The address in ${LIVE_FILE} is Neon's pooled one. Use the direct connection, whose host has no "-pooler".`);
+  return { url, token: env.BLOB_READ_WRITE_TOKEN, site: env.SITE_URL?.replace(/\/+$/, ""), host: isLocalDatabase(url).host || new URL(url).hostname };
+}
+
+const backupLive = (url: string) => exportData("full", { url, folder: "live" });
+
+/**
+ * Replaces the live site's content (settings, history, projects, notes, media, saved themes) with
+ * this computer's, and uploads the files it needs to Vercel Blob. Accounts, messages and analytics
+ * on the live site are left alone. The live site is backed up first.
+ */
+async function pushLive(flags: Set<string>) {
+  const live = await liveSettings();
+  if (databaseUrl() === live.url) fail("This computer's database and the live one have the same address. Nothing was done.");
+  if (!live.token) fail(`${LIVE_FILE} has no BLOB_READ_WRITE_TOKEN, which is needed to upload images.`);
+
+  const here = client();
+  const { migration, present } = await snapshot(here);
+  const { ordered, body, counts, sequences } = await dump(here, CONTENT_TABLES.filter((t) => present.includes(t)));
+  type Row = { id: string; url: string; pathname: string; size: number; mimeType: string };
+  const media = (await here.query<Row>(`select id, url, pathname, size, "mimeType" from "Media" where driver = 'local' order by pathname`)).rows;
+  const pending = (await here.query<{ n: boolean }>(`select draft <> published as n from "SiteConfig" where id = 'main'`)).rows[0]?.n;
+  await here.query("commit");
+  await here.end();
+  for (const m of media) if (!(await exists(inside(UPLOADS, m.pathname) ?? ""))) fail(`storage/uploads/${m.pathname} is missing on this computer, so the live site would show a broken image. Upload it again in the admin, or delete it there.`);
+
+  const there = client(live.url);
+  await there.connect();
+  const theirs = await latestMigration(there).catch(() => null);
+  if (theirs !== migration) fail(`The live database is at migration ${theirs ?? "none"} and this computer is at ${migration}. Deploy the same version of the code first.`);
+
+  // Content edited in the live admin since the last push would be lost, so that needs a clear yes.
+  const state = (
+    await there.query<{ empty: boolean; edited: boolean }>(
+      `with last as (select max("createdAt") as at from "Activity" where action = $1),
+       rows as (
+         select "updatedAt" as t from "Project" union all select "updatedAt" from "Post"
+         union all select "createdAt" from "Media" union all select "createdAt" from "SiteVersion"),
+       edits as (select "createdAt" as t from "Activity" where action <> $1 and action !~ $2 union all select "updatedAt" from "SiteConfig" where exists (select 1 from last where at is not null))
+       select not exists (select 1 from rows) and not exists (select 1 from edits) as empty,
+              case when last.at is null then exists (select 1 from rows) or exists (select 1 from edits)
+                   else exists (select 1 from (select t from rows union all select t from edits) x where x.t > last.at) end as edited
+       from last`,
+      [PUSHED, NOT_CONTENT],
+    )
+  ).rows[0];
+  const existing = new Map((await there.query<Row>(`select id, url, pathname, size, "mimeType" from "Media" where driver = 'vercel-blob'`)).rows.map((m) => [m.id, m]));
+
+  console.log(`\nFrom this computer to ${live.host}\n  ${counts.join(", ")}`);
+  if (pending) console.log("  This computer has unpublished changes. They arrive as unpublished changes too.");
+  if (state.edited && !flags.has("--force")) {
+    await there.end();
+    fail("The live site's content was changed in its own admin since the last push, and a push would replace those changes.\nIf that is what you want, run:  npm run live:push -- --force");
+  }
+  if (!flags.has("--yes")) {
+    if (!process.stdin.isTTY) fail("Run this in a terminal so you can confirm it, or add --yes.");
+    const ask = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await ask.question("\nThis replaces the live site's content. Type push to go ahead: ");
+    ask.close();
+    if (answer.trim().toLowerCase() !== "push") fail("Nothing was changed.");
+  }
+  if (!state.empty) {
+    console.log("\nBacking up the live site first…");
+    await backupLive(live.url);
+  }
+
+  // Files first: until the rows below point at them, uploading changes nothing visitors see.
+  const moved: { id: string; url: string; pathname: string }[] = [];
+  let uploaded = 0;
+  for (const m of media) {
+    const pathname = `media/${m.pathname}`;
+    const have = existing.get(m.id);
+    if (have && have.pathname === pathname && have.size === m.size) {
+      moved.push({ id: m.id, url: have.url, pathname });
+      continue;
+    }
+    const blob = await put(pathname, await readFile(path.join(UPLOADS, m.pathname)), {
+      access: "public",
+      token: live.token,
+      contentType: m.mimeType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 365 * 24 * 3600,
+    });
+    moved.push({ id: m.id, url: blob.url, pathname: blob.pathname });
+    uploaded++;
+  }
+
+  const ticket = randomBytes(32).toString("base64url");
+  try {
+    await there.query("begin");
+    await there.query([`TRUNCATE ${ordered.map(ident).join(", ")};`, ...body, ...sequences].join("\n"));
+    await there.query(
+      `update "Media" m set driver = 'vercel-blob', url = v.url, pathname = v.pathname
+       from jsonb_to_recordset($1::jsonb) as v(id text, url text, pathname text) where m.id = v.id`,
+      [JSON.stringify(moved)],
+    );
+    const now = "now() at time zone 'utc'";
+    await there.query(`insert into "Activity" (id, action, target, "createdAt") values ($1, $2, $3, ${now})`, [`push-${ticket.slice(0, 16)}`, PUSHED, `${media.length} files`]);
+    await there.query(`insert into "AuthChallenge" (id, challenge, purpose, "expiresAt", "createdAt") values ($1, $2, 'refresh', ${now} + interval '5 minutes', ${now})`, [`refresh-${ticket.slice(0, 16)}`, ticket]);
+    await there.query("commit");
+  } catch (err) {
+    await there.query("rollback").catch(() => {});
+    await there.end();
+    fail(`The push failed and the live site's content is unchanged.\n${err instanceof Error ? err.message : String(err)}`);
+  }
+  await there.end();
+  console.log(`\nPushed. ${uploaded} files uploaded, ${moved.length - uploaded} already there.`);
+
+  const refreshed =
+    live.site &&
+    (await fetch(`${live.site}/api/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }), signal: AbortSignal.timeout(30_000) }).then(
+      (r) => r.ok,
+      () => false,
+    ));
+  console.log(refreshed ? `${live.site} now shows the new content.\n` : "The live pages couldn't be refreshed, so they may show the old content for up to an hour.\n");
+}
+
 // ---------------------------------------------------------------- main
 
 async function main() {
@@ -314,7 +475,9 @@ async function main() {
 
   if (command === "export") return exportData(flags.has("--full") ? "full" : "content");
   if (command === "import") return importData(positional[0], flags.has("--allow-remote"));
-  fail("Usage: tsx scripts/db-data.ts export [--full] | import [folder] [--allow-remote]");
+  if (command === "push-live") return pushLive(flags);
+  if (command === "backup-live") return backupLive((await liveSettings()).url);
+  fail("Usage: tsx scripts/db-data.ts export [--full] | import [folder] [--allow-remote] | push-live [--yes] [--force] | backup-live");
 }
 
 main().catch((err) => fail(err instanceof Error ? err.message : String(err)));

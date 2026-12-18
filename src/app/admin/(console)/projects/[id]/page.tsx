@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { mediaIdsInBlocks } from "@/lib/content/blocks";
 import { toMediaDTO, toProjectDTO } from "@/lib/content/queries";
 import { db } from "@/lib/db";
+import { siteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -25,7 +26,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
     <ProjectEditor
       project={project}
       media={Object.fromEntries(media.map((m) => [m.id, toMediaDTO(m)]))}
-      siteUrl={process.env.SITE_URL || "http://localhost:3100"}
+      siteUrl={siteUrl()}
       suggestions={suggestions}
     />
   );

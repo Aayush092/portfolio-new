@@ -2,12 +2,13 @@ import { blocksToHtml, xmlEscape } from "@/lib/content/feed";
 import { mediaIdsInBlocks } from "@/lib/content/blocks";
 import { getMediaMap, getPublishedPosts } from "@/lib/content/queries";
 import { getPublishedSite } from "@/lib/site/store";
+import { siteUrl } from "@/lib/site-url";
 
 export const revalidate = 3600;
 
 /** RSS 2.0 feed of published notes, with the full text for feed readers. */
-export async function GET(req: Request) {
-  const base = (process.env.SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
+export async function GET() {
+  const base = siteUrl();
   const [site, posts] = await Promise.all([getPublishedSite(), getPublishedPosts()]);
   const recent = posts.slice(0, 30);
   const media = await getMediaMap(recent.flatMap((p) => [...mediaIdsInBlocks(p.blocks), p.cover?.id]));

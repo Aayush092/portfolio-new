@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { classifySource, cleanPath, dailyVisitorId, deviceOf, EVENT_NAMES, isBot, isViewId, referrerHost, type EventName } from "@/lib/analytics";
 import { db } from "@/lib/db";
 import { getPublishedSite } from "@/lib/site/store";
+import { throttled } from "@/lib/throttle";
 
 type Body = {
   type?: unknown;
@@ -38,6 +39,8 @@ export async function POST(req: Request) {
   const site = await getPublishedSite();
   if (!site.features.analytics) return new Response(null, { status: 204 });
   const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "").trim() || null;
+  // Counted per address, not per visitor id: a script can change its user agent on every request.
+  if (throttled(`track|${ip}`, 120, 60_000)) return new Response(null, { status: 429 });
   const visitorId = dailyVisitorId(ip, ua);
 
   if (body.type === "engage") {

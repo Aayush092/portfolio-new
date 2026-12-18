@@ -110,7 +110,7 @@ DATABASE_URL="postgresql://…" npm run db:export:full
 
 Exporting only reads. Media stored in Vercel Blob keep their Blob links, so they also show locally.
 
-Importing replaces tables, so the import refuses any database that isn't on this machine unless you add `--allow-remote`. Don't fill a Vercel deployment with `db:import` or `db:seed`: both store media as local files, which Vercel can't serve. Start production empty and add content in the admin.
+Importing replaces tables, so the import refuses any database that isn't on this machine unless you add `--allow-remote`. Don't fill a Vercel deployment with `db:import` or `db:seed`: both store media as local files, which Vercel can't serve. Use `npm run live:push`, which uploads them to Vercel Blob ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ### Opening the database
 
@@ -147,14 +147,12 @@ Public pages are static and cached. Publishing, or saving a project or note, ref
 
 ## Deploy to Vercel
 
-1. Push this folder to a Git repository and import it in Vercel.
-2. Create a Postgres database (Neon via the Vercel marketplace is simplest) and set `DATABASE_URL`.
-3. Create a Blob store in the Vercel project. That sets `BLOB_READ_WRITE_TOKEN`; also set `STORAGE_DRIVER=vercel-blob`.
-4. Set `SITE_URL` to your domain and `ANALYTICS_SALT` to a random string (`openssl rand -hex 32`).
-5. Deploy. The `vercel-build` script runs `prisma migrate deploy` before building.
-6. Open `/admin`. With no accounts yet, it asks you to create the owner account.
+The live site runs on Vercel, Neon Postgres and Vercel Blob. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has every step, plus backups, rollbacks and what to do when something breaks.
 
-Optional: set `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM` and `NOTIFY_EMAIL_TO` to get an email for each new message, and `CONTACT_SECRET` to sign contact form tokens with their own key (it falls back to `ANALYTICS_SALT`). Every variable is described in `.env.example`.
+| Command | What it does |
+| --- | --- |
+| `npm run live:push` | Replace the live site's content with this computer's, after backing it up |
+| `npm run live:backup` | Save every table and file of the live site to `backups/` |
 
 ## Extending it
 
@@ -188,6 +186,7 @@ backups/                full backups (gitignored)
 ## Security notes
 
 - Passwords are hashed with scrypt; sessions are random tokens stored hashed, in an HttpOnly cookie.
+- Outside development, creating the first owner account needs `ADMIN_SETUP_KEY`.
 - Sign-in attempts are rate limited. Two-step sign-in uses standard 6-digit authenticator codes; passkeys replace both the password and the code.
 - Every admin action checks the session on the server. Owners manage people and data; editors manage content.
 - Uploads are limited by type and size, stripped of metadata, and served with a strict Content-Security-Policy.

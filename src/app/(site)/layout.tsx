@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { getSiteContext } from "@/lib/site/context";
+import { siteUrl } from "@/lib/site-url";
 import "./site.css";
 import "./motion.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { site, ogImage } = await getSiteContext();
   const seo = site.seo;
-  const base = process.env.SITE_URL || "http://localhost:3100";
   return {
-    metadataBase: new URL(base),
+    metadataBase: new URL(siteUrl()),
     title: { default: seo.defaultTitle || site.profile.name, template: seo.titleTemplate },
     description: seo.description,
     keywords: seo.keywords

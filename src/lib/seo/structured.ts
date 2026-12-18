@@ -1,5 +1,6 @@
 import type { PostDTO, ProjectDTO } from "@/lib/content/types";
 import type { SiteContext } from "@/lib/site/context";
+import { siteUrl } from "@/lib/site-url";
 
 /*
  * schema.org structured data, so search engines understand who the site is about and what each
@@ -8,10 +9,6 @@ import type { SiteContext } from "@/lib/site/context";
  */
 
 type Thing = Record<string, unknown>;
-
-export function siteUrl() {
-  return (process.env.SITE_URL || "http://localhost:3100").replace(/\/$/, "");
-}
 
 const abs = (base: string, u: string) => (/^https?:\/\//.test(u) ? u : `${base}${u.startsWith("/") ? "" : "/"}${u}`);
 

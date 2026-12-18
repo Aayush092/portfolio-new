@@ -9,6 +9,7 @@ import { delta, topPaths, traffic } from "@/lib/admin/analytics";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { getDraftSite, getDraftStatus } from "@/lib/site/store";
+import { siteUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -57,7 +58,7 @@ export default async function Dashboard() {
             <LinkButton href="/admin/projects" icon="folder">
               Projects
             </LinkButton>
-            <LinkButton href={process.env.SITE_URL || "/"} icon="arrowUpRight" external>
+            <LinkButton href={siteUrl()} icon="arrowUpRight" external>
               Open site
             </LinkButton>
           </>

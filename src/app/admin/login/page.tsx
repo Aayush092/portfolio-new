@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { readSession } from "@/lib/auth/session";
+import { setupKeyRequired } from "@/lib/auth/setup-key";
 import { getPublishedSite } from "@/lib/site/store";
 import { fontStack, googleFontsHref } from "@/lib/theme/fonts";
 import { db } from "@/lib/db";
@@ -47,7 +48,7 @@ export default async function LoginPage() {
         </div>
         <style>{`@keyframes login-rise{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}`}</style>
       </div>
-      <div className="login-form-wrap">{firstRun ? <SetupForm /> : <LoginForm initialStep={session && !session.verified ? "totp" : "password"} />}</div>
+      <div className="login-form-wrap">{firstRun ? <SetupForm needsKey={setupKeyRequired()} /> : <LoginForm initialStep={session && !session.verified ? "totp" : "password"} />}</div>
     </main>
   );
 }

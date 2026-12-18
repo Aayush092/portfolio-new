@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { siteUrl } from "@/lib/site-url";
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = (process.env.SITE_URL || "http://localhost:3100").replace(/\/$/, "");
+  const base = siteUrl();
   const none = () => [] as { slug: string; updatedAt: Date }[];
   const [posts, projects] = await Promise.all([
     db.post.findMany({ where: { status: "PUBLISHED", publishedAt: { lte: new Date() } }, select: { slug: true, updatedAt: true } }).catch(none),

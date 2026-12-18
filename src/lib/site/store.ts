@@ -19,11 +19,12 @@ function asJson(value: unknown) {
 async function readRow() {
   const row = await db.siteConfig.findUnique({ where: { id: CONFIG_ID } });
   if (row) return row;
-  return db.siteConfig.upsert({
-    where: { id: CONFIG_ID },
-    update: {},
-    create: { id: CONFIG_ID, draft: asJson(DEFAULT_SITE), published: asJson(DEFAULT_SITE), publishedAt: new Date() },
+  // A first build asks for this from several processes at once, so whoever comes second must not fail.
+  await db.siteConfig.createMany({
+    data: [{ id: CONFIG_ID, draft: asJson(DEFAULT_SITE), published: asJson(DEFAULT_SITE), publishedAt: new Date() }],
+    skipDuplicates: true,
   });
+  return db.siteConfig.findUniqueOrThrow({ where: { id: CONFIG_ID } });
 }
 
 /** Every settings path in the defaults. Adding a setting changes it, which changes the cache key below. */
@@ -101,7 +102,8 @@ export const getDraftStatus = cache(async () => {
 
 const KEEP_VERSIONS = 50;
 
-function bustPublic() {
+/** Makes every public page read the database again on its next visit. */
+export function refreshPublic() {
   // Publishing refreshes everything public, so the owner never sees a stale project list
   // after publishing (projects edited outside the editor are otherwise cached for an hour).
   revalidateTag(TAGS.site, { expire: 0 });
@@ -126,7 +128,7 @@ export async function publishDraft(opts: { userId?: string | null; note?: string
   });
   const old = await db.siteVersion.findMany({ orderBy: { createdAt: "desc" }, skip: KEEP_VERSIONS, select: { id: true } });
   if (old.length) await db.siteVersion.deleteMany({ where: { id: { in: old.map((v) => v.id) } } });
-  bustPublic();
+  refreshPublic();
   return { changed };
 }
 

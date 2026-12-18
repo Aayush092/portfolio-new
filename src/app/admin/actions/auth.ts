@@ -6,6 +6,7 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { isLimited, limitKey, recordAttempt } from "@/lib/auth/rate-limit";
+import { setupKeyProblem } from "@/lib/auth/setup-key";
 import { assertUser, createSession, destroySession, markSessionVerified, readSession, requestMeta } from "@/lib/auth/session";
 import { generateTotpSecret, otpauthUrl, verifyTotp } from "@/lib/auth/totp";
 import { db } from "@/lib/db";
@@ -63,6 +64,14 @@ export async function setupOwner(_prev: LoginState, form: FormData): Promise<Log
   const password = String(form.get("password") ?? "");
   if (!name) return { step: "password", error: "Add your name.", email };
   if (!z.string().email().safeParse(email).success) return { step: "password", error: "Enter a valid email address.", email };
+  const { ip } = await requestMeta();
+  const key = limitKey("setup", ip);
+  if (await isLimited(key)) return { step: "password", error: "Too many attempts. Wait 15 minutes and try again.", email };
+  const refused = setupKeyProblem(String(form.get("setupKey") ?? ""));
+  if (refused) {
+    await recordAttempt(key, false);
+    return { step: "password", error: refused, email };
+  }
   const problem = passwordProblem(password);
   if (problem) return { step: "password", error: problem, email };
   const user = await db.user.create({ data: { name, email, role: "OWNER", passwordHash: await hashPassword(password) } });
