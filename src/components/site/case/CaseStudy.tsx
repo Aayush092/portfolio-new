@@ -1,6 +1,6 @@
 import { Icon } from "@/components/Icon";
 import { Footer, Nav } from "@/components/site/Chrome";
-import { FitText } from "@/components/site/FitText";
+import { FitLine } from "@/components/site/FitLine";
 import { Media } from "@/components/site/Media";
 import { Window } from "@/components/site/sections/Work";
 import { groupByHeading } from "@/lib/content/blocks";
@@ -135,7 +135,7 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
               <a className="cs-back" href="/#work">
                 <Icon name="arrowLeft" size={16} /> All work
               </a>
-              <FitText as="h1" text={project.title} className="display cs-title" max={460} />
+              <FitLine ctx={ctx} as="h1" text={project.title} className="display cs-title" max={460} />
               <div className="cs-headgrid">
                 <div className="cs-lead">
                   {summary && <p className="cs-summary">{summary}</p>}
@@ -159,12 +159,12 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
             <a className="cs-next-band field" href={`/work/${next.slug}`} {...projectAttrs(next.color)} data-transition-color={next.color} data-transition-label={next.title} data-cursor-label="Next project">
               <span className="wrap" style={{ display: "block" }}>
                 <small>Next project</small>
-                <FitText text={next.title} className="display" max={520} />
+                <FitLine ctx={ctx} text={next.title} className="display" max={520} />
               </span>
             </a>
           )}
         </main>
-        <Footer ctx={ctx} tone={next && cfg.showNext ? projectAttrs(next.color) : undefined} />
+        <Footer ctx={ctx} quiet={cfg.showNext && !!next} tone={next && cfg.showNext ? projectAttrs(next.color) : undefined} />
       </>
     );
   }
@@ -179,7 +179,7 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
             <a className="cs-back" href="/#work">
               <Icon name="arrowLeft" size={16} /> All work
             </a>
-            <FitText as="h1" text={project.title} className="display cs-title" max={240} />
+            <FitLine ctx={ctx} as="h1" text={project.title} className="display cs-title" max={240} />
             <div className="cs-headgrid">
               <div className="cs-lead">
                 {summary && <p className="cs-summary">{summary}</p>}
@@ -199,12 +199,12 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
           {cfg.showNext && next && (
             <a className="cs-next" href={`/work/${next.slug}`} data-transition-color={next.color} data-transition-label={next.title} data-cursor-label="Next project">
               <small>Next project</small>
-              <FitText text={next.title} className="display" max={200} />
+              <FitLine ctx={ctx} text={next.title} className="display" max={200} />
             </a>
           )}
         </div>
       </main>
-      <Footer ctx={ctx} />
+      <Footer ctx={ctx} quiet={cfg.showNext && !!next} />
     </>
   );
 }

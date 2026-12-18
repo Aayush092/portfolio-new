@@ -20,7 +20,9 @@ export default async function WorkPage() {
   const ctx = await getSiteContext();
   const { site, projects } = ctx;
   const wp = site.workPage;
-  const tags = [...new Set(projects.flatMap((p) => [...p.tags, ...p.stack]))].slice(0, 14);
+  // Groups are the project tags, in the order the projects come. Every technology is in the picker beside them.
+  const groups = [...new Set(projects.flatMap((p) => p.tags))].slice(0, 8);
+  const techs = [...new Set(projects.flatMap((p) => p.stack))].sort((a, b) => a.localeCompare(b));
 
   return (
     <>
@@ -32,7 +34,7 @@ export default async function WorkPage() {
             <Words text={wp.title} />
           </h1>
           {wp.intro && <p className="wp-intro">{wp.intro}</p>}
-          {wp.showFilters && <WorkFilter tags={tags} />}
+          {wp.showFilters && <WorkFilter groups={groups} techs={techs} />}
         </header>
         <div className="wrap">
           {wp.variant === "index" ? (

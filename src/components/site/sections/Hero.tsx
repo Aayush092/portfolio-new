@@ -2,7 +2,7 @@ import type { CommandItem } from "@/components/site/CommandMenu";
 import { InlineCommand } from "@/components/site/CommandMenu";
 import { Availability } from "@/components/site/Chrome";
 import { LocalClock } from "@/components/site/Clock";
-import { FitText } from "@/components/site/FitText";
+import { FitLine } from "@/components/site/FitLine";
 import { Roll } from "@/components/site/Text";
 import type { SiteContext } from "@/lib/site/context";
 import type { Section } from "@/lib/site/schema";
@@ -68,7 +68,7 @@ export function Hero({ section, ctx, commands }: { section: Section; ctx: SiteCo
     return (
       <header id={section.anchor || undefined} className={cls} {...attrs}>
         <div className="wrap">
-          <FitText as="h1" text={p.name} className="display hero-name" max={300} />
+          <FitLine ctx={ctx} as="h1" text={p.name} className="display hero-name" max={300} />
           <div className="hero-statement-grid">
             <div>
               {o<boolean>("showIntro") && p.headline && <p className="hero-lede">{p.headline}</p>}
@@ -88,7 +88,7 @@ export function Hero({ section, ctx, commands }: { section: Section; ctx: SiteCo
   return (
     <header id={section.anchor || undefined} className={cls} {...attrs}>
       <div className="wrap hero-poster">
-        <FitText as="h1" text={p.name} className="display hero-name" max={1400} />
+        <FitLine ctx={ctx} as="h1" text={p.name} className="display hero-name" max={1400} />
         <div className="hero-foot">
           {o<boolean>("showIntro") && <p className="hero-lede">{p.headline}</p>}
           {meta}

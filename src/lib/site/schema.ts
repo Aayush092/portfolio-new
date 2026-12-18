@@ -73,7 +73,7 @@ export const ThemeSchema = z.object({
 });
 export type ThemeTokens = z.infer<typeof ThemeSchema>;
 
-export const SECTION_TYPES = ["hero", "marquee", "work", "services", "about", "experience", "notes", "contact", "text", "cta"] as const;
+export const SECTION_TYPES = ["hero", "marquee", "numbers", "work", "services", "about", "experience", "skills", "notes", "contact", "text", "cta"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
 export const SectionSchema = z.object({

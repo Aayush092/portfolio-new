@@ -143,12 +143,13 @@ kbd {
 .nav-wrap.is-sticky { position: fixed; }
 .nav-wrap.is-sticky.is-scrolled { background: color-mix(in srgb, var(--c-bg) 84%, transparent); color: var(--c-text); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 0 var(--c-line-soft); }
 .nav { display: flex; align-items: center; gap: 12px 28px; min-height: var(--nav-h); }
+.nav-wrap.is-sticky.is-scrolled .nav { min-height: 64px; }
 .nav-brand { padding: 10px 0; font-family: var(--f-body); font-size: 18px; font-weight: 750; letter-spacing: -0.01em; text-decoration: none; }
 .nav-main { margin-left: auto; }
 .nav-links { display: flex; flex-wrap: wrap; gap: 4px 26px; }
 .nav-link { position: relative; display: inline-block; padding: 10px 0; font-size: 16px; font-weight: 600; text-decoration: none; }
 .nav-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 0.45s var(--ease); }
-.nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+.nav-link:is(:hover, :focus-visible, [aria-current])::after { transform: scaleX(1); transform-origin: left; }
 .nav-tools { display: flex; align-items: center; gap: 6px; }
 .nav-cmd {
   display: inline-flex;
@@ -190,8 +191,14 @@ kbd {
 
 /* ---------- Fit text and intro motion ---------- */
 .fit { display: block; white-space: nowrap; font-size: 11vw; }
+/* Sized by the server: the container's width divided by the line's width in em. */
+:has(> .fit--sized) { container-type: inline-size; }
+.fit--sized { font-size: clamp(var(--fit-min), calc(99.5cqi / var(--em)), var(--fit-max)); }
 .fit-inner { display: inline-block; }
 .fit .l { display: inline-block; }
+/* Letters get their exact width from the server, so nothing moves when the font arrives. Not where an intro animates it. */
+.site[data-wdth="off"] .fit--sized:not(.fit--loose) .l { width: calc(var(--a) * 1em); }
+.site .hero--statement .fit--sized:not(.fit--loose) .l { width: auto; }
 .fit .l::before { content: attr(data-c); }
 .fit .sp { display: inline-block; width: 0.22em; }
 .fit:not(.is-fit) { opacity: 0; animation: fit-fallback 0s 1.4s forwards; }
@@ -204,7 +211,7 @@ kbd {
 .site[data-wdth="off"] .hero--statement .hero-name .l { animation-name: l-track; animation-duration: 1.3s; }
 @keyframes l-rise { from { transform: translateY(108%); } to { transform: none; } }
 @keyframes l-sweep { 0% { opacity: 0; font-stretch: 62%; font-weight: 160; transform: translateY(0.05em); } 30% { opacity: 1; } 100% { opacity: 1; font-stretch: var(--fs-display); font-weight: var(--fw-display); transform: none; } }
-@keyframes l-track { 0% { opacity: 0; letter-spacing: 0.35em; filter: blur(8px); } 100% { opacity: 1; letter-spacing: 0; filter: none; } }
+@keyframes l-track { 0% { opacity: 0; letter-spacing: 0.35em; filter: blur(8px); } 100% { opacity: 1; letter-spacing: var(--tr-display); filter: none; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(22px) scale(0.97); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 
@@ -266,6 +273,18 @@ main > .section:first-child { padding-top: calc(var(--nav-h) + var(--sp-section)
   .site[data-motion="expressive"] .panel-shot { animation: shot-in linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
   @keyframes shot-in { from { transform: translateY(70px) rotate(-2deg) scale(0.94); } to { transform: none; } }
 }
+
+/* ---------- First visit: sections below the first screen wait (components/site/settle.ts) ---------- */
+html.lazy main > section:not(:first-child):not([data-laid]) { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* ---------- Numbers ---------- */
+.nums { padding-block: clamp(44px, 5.4vw, 84px); }
+.nums-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(32px, 4vw, 56px) clamp(18px, 2.4vw, 32px); }
+.num { padding-top: 18px; border-top: max(1.5px, var(--bw)) solid currentColor; }
+.num-value { display: grid; overflow: hidden; font-family: var(--f-display); font-weight: var(--fw-display); font-stretch: var(--fs-display); font-size: calc(clamp(72px, 9.6vw, 156px) * var(--fit, 1)); line-height: 0.9; letter-spacing: var(--tr-display); text-transform: var(--tt-display); white-space: nowrap; }
+.num-value > span { grid-area: 1 / 1; }
+.num-size { color: transparent; user-select: none; }
+.num-label { max-width: 15em; margin-top: 12px; font-size: clamp(16px, 1.3vw, 19px); font-weight: 600; line-height: 1.35; text-wrap: balance; }
 
 /* Work: index list */
 .windex { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: start; }
@@ -381,7 +400,7 @@ main > .section:first-child { padding-top: calc(var(--nav-h) + var(--sp-section)
 .field .contact-panel { background: color-mix(in srgb, var(--f-fg) 6%, var(--f-bg)); box-shadow: inset 0 0 0 1px var(--rule); }
 .contact-panel .section-title { font-size: var(--t-4); }
 .contact-panel .section-intro { margin-top: 16px; }
-.contact-mail { display: inline-block; margin-top: 26px; font-family: var(--f-display); font-size: clamp(20px, 2vw, 28px); font-weight: 600; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
+.contact-mail { display: inline-block; margin-top: 26px; font-family: var(--f-display); font-size: clamp(20px, 2vw, 28px); font-weight: var(--fw-display); text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
 .contact-panel .contact-alt { margin-top: 14px; }
 
 /* Forms */
@@ -422,6 +441,17 @@ main > .section:first-child { padding-top: calc(var(--nav-h) + var(--sp-section)
 .cform-check { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--f-fg, var(--c-text)); color: var(--f-bg, var(--c-bg)); }
 
 /* Text and call to action */
+/* ---------- Skills ---------- */
+.skills-rows { border-top: max(1.5px, var(--bw)) solid currentColor; }
+.skills-rows > li { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px 24px; align-items: baseline; padding: 20px 0; border-bottom: 1px solid var(--rule); }
+.skills-name { grid-column: 1 / span 3; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.skills-list { grid-column: 4 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.skill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 15px; border-radius: 999px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); color: var(--muted); font-size: 15.5px; line-height: 1.25; }
+.skill--link { padding-right: 8px; box-shadow: inset 0 0 0 max(1.5px, var(--bw)) var(--f-fg, var(--c-text)); color: var(--f-fg, var(--c-text)); font-weight: 650; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
+.skill--link:hover { background: var(--f-fg, var(--c-text)); color: var(--f-bg, var(--c-bg)); }
+.skill--link:focus-visible { border-radius: 999px; }
+.skill-count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--c-accent); color: var(--c-accent-text); font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
+
 .text-sec-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
 .text-sec .section-title { grid-column: 1 / span 4; font-size: var(--t-4); }
 .text-sec-body { grid-column: 6 / span 7; display: flex; flex-direction: column; gap: 18px; max-width: 38em; font-size: clamp(17px, 1.3vw, 19px); line-height: 1.65; }
@@ -604,12 +634,22 @@ main > .section:first-child { padding-top: calc(var(--nav-h) + var(--sp-section)
 .cs-next-card .window { transition: transform 0.6s var(--ease); }
 .cs-next-card:hover .window { transform: translateY(-4px) rotate(-1deg); }
 [id] { scroll-margin-top: calc(var(--nav-h) + 8px); }
+/* Home sections bring their own space, so they meet the slim sticky menu edge to edge. */
+.nav-wrap.is-sticky ~ main > section[id] { scroll-margin-top: 56px; }
 
 /* ---------- Work page ---------- */
 .wp-head { padding-top: calc(var(--nav-h) + clamp(32px, 6vw, 96px)); padding-bottom: clamp(32px, 4vw, 56px); }
 .wp-title { font-size: var(--t-6); }
 .wp-intro { max-width: 32em; margin-top: 18px; color: var(--muted); font-size: clamp(17px, 1.4vw, 20px); }
-.wp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+.wp-filterbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 32px; }
+.wp-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.wp-tech { position: relative; display: inline-flex; align-items: center; padding: 0; }
+.wp-tech select { appearance: none; min-height: 44px; padding: 0 38px 0 16px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.wp-tech select option { background: var(--c-bg); color: var(--c-text); }
+.wp-tech svg { position: absolute; right: 14px; pointer-events: none; }
+.wp-tech:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.wp-tech select:focus-visible { outline: none; }
+.wp-count { min-height: 1.5em; color: var(--muted); font-size: 15px; }
 .wp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 32px; padding-bottom: var(--sp-section); }
 .wp-card { display: block; text-decoration: none; }
 .wp-card-media { display: block; padding: clamp(16px, 2.6vw, 36px); border-radius: var(--radius); transition: padding 0.6s var(--ease); }
@@ -717,6 +757,9 @@ main > .section:first-child { padding-top: calc(var(--nav-h) + var(--sp-section)
   .exp-table li { grid-template-columns: minmax(0, 1fr); }
   .exp-table li > * { grid-column: 1 / -1 !important; }
   .text-sec .section-title, .text-sec-body { grid-column: 1 / -1; }
+  .nums-grid { grid-template-columns: repeat(min(2, var(--n)), minmax(0, 1fr)); }
+  .skills-name, .skills-list { grid-column: 1 / -1; }
+  .wp-count:empty { display: none; }
   .cs-lead, .cs-meta { grid-column: 1 / -1; }
   .cs-sec { grid-template-columns: minmax(0, 1fr); }
   .cs-sec > *, .cs--poster .cs-sec > *, .cs-h2, .cs--poster .cs-h2 { grid-column: 1 / -1 !important; }

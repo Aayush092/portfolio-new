@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/Icon";
-import { FitText } from "./FitText";
+import { FitLine } from "./FitLine";
 import { Roll, Words } from "./Text";
 import type { SiteContext } from "@/lib/site/context";
 import type { Profile } from "@/lib/site/schema";
@@ -49,15 +49,16 @@ export function Nav({ ctx, onHome, tone }: { ctx: SiteContext; onHome: boolean; 
   );
 }
 
-export function Footer({ ctx, tone }: { ctx: SiteContext; tone?: Tone }) {
+/** `quiet` sets the sign-off name small, for pages that already end on a huge "Next project" title. */
+export function Footer({ ctx, tone, quiet = false }: { ctx: SiteContext; tone?: Tone; quiet?: boolean }) {
   const { site } = ctx;
   const year = new Date().getFullYear();
   const big = site.footer.bigName ? site.footer.bigNameText.trim() || site.profile.name : "";
   return (
-    <footer className={`footer ${tone?.style ? "field" : ""} ${big ? "footer--big" : ""}`} {...tone}>
+    <footer className={`footer ${tone?.style ? "field" : ""} ${big ? (quiet ? "footer--quiet" : "footer--big") : ""}`} {...tone}>
       {big && (
         <div className="wrap footer-big">
-          <FitText text={big} className="display footer-name" max={900} reveal="letters" />
+          <FitLine ctx={ctx} text={big} className="display footer-name" max={quiet ? 44 : 900} reveal="letters" />
         </div>
       )}
       <div className="wrap footer-in">

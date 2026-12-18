@@ -19,10 +19,12 @@ type Tab = "home" | "nav" | "case" | "work" | "footer";
 const SECTION_ICON: Record<SectionType, IconName> = {
   hero: "type",
   marquee: "flow",
+  numbers: "chart",
   work: "folder",
   services: "briefcase",
   about: "user",
   experience: "history",
+  skills: "layers",
   notes: "pencil",
   contact: "mail",
   text: "text",

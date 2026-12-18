@@ -6,8 +6,9 @@ import { Icon } from "@/components/Icon";
 import { usePresence } from "./presence";
 
 /**
- * Sticky navigation: gains a backdrop once the page scrolls, slides away while the visitor
- * reads down the page and comes back as soon as they scroll up.
+ * Sticky navigation: gains a backdrop and gets slimmer once the page scrolls, and underlines the
+ * link to the section in view. On small screens it slides away while the visitor reads down the
+ * page and comes back as soon as they scroll up (see .is-hidden in motion.css).
  */
 export function NavScrollState({ sticky }: { sticky: boolean }) {
   const pathname = usePathname();
@@ -37,6 +38,39 @@ export function NavScrollState({ sticky }: { sticky: boolean }) {
     return () => {
       window.removeEventListener("scroll", on);
       window.removeEventListener("pf:scroll-lock", lock);
+    };
+  }, [sticky, pathname]);
+
+  useEffect(() => {
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(".nav-main .nav-link"));
+    const mark = (match: (a: HTMLAnchorElement) => boolean) => links.forEach((a) => (match(a) ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    // Project pages belong to Work, whichever way its link is written.
+    if (pathname !== "/") {
+      const root = pathname.split("/")[1];
+      mark((a) => a.hash === `#${root}` || a.pathname === `/${root}`);
+      return;
+    }
+    if (!sticky) return;
+    const targets = new Map<Element, string>();
+    for (const a of links) {
+      const el = a.pathname === "/" && a.hash.length > 1 ? document.getElementById(decodeURIComponent(a.hash.slice(1))) : null;
+      if (el) targets.set(el, a.hash);
+    }
+    // A thin line a third of the way down the screen decides which section counts as current.
+    const under = new Set<Element>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) under.add(e.target);
+        else under.delete(e.target);
+        const now = [...under].map((el) => targets.get(el)).at(-1);
+        mark((a) => !!now && a.pathname === "/" && a.hash === now);
+      },
+      { rootMargin: "-33% 0px -66% 0px" },
+    );
+    targets.forEach((_, el) => io.observe(el));
+    return () => {
+      io.disconnect();
+      mark(() => false);
     };
   }, [sticky, pathname]);
   return null;

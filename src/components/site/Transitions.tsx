@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isHex, readableOn } from "@/lib/color";
+import { settleAll } from "./settle";
 
 type Style = "none" | "fade" | "curtain" | "wipe";
 type Phase = "idle" | "cover" | "covered" | "reveal";
@@ -12,9 +13,11 @@ function prefersReduced() {
 }
 
 function smoothTo(el: HTMLElement) {
-  const lenis = (window as unknown as { __lenis?: { start(): void; scrollTo(t: HTMLElement, o?: object): void } }).__lenis;
+  settleAll(); // The target's position is only exact once everything above it is laid out.
+  const lenis = (window as unknown as { __lenis?: { start(): void; resize(): void; scrollTo(t: HTMLElement, o?: object): void } }).__lenis;
   if (lenis) {
     lenis.start(); // The open phone menu pauses it, and a paused scroller ignores scrollTo.
+    lenis.resize(); // Laying out the rest changed the page's height, and it won't scroll past the old one.
     lenis.scrollTo(el, { offset: -8, duration: 1.4 });
   } else el.scrollIntoView({ behavior: prefersReduced() ? "auto" : "smooth", block: "start" });
 }

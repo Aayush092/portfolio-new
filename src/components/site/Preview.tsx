@@ -61,6 +61,7 @@ export function PreviewBridge() {
         if (site) for (const [k, v] of Object.entries(msg.attrs)) site.dataset[k] = v;
         if (msg.attrs.mode === "light" || msg.attrs.mode === "dark") document.documentElement.dataset.theme = msg.attrs.mode;
         window.dispatchEvent(new Event("resize"));
+        if (msg.css) setTimeout(() => window.dispatchEvent(new Event("pf:refit")), 60);
       } else if (msg.type === "pf:refresh") {
         router.refresh();
       } else if (msg.type === "pf:scroll") {

@@ -13,7 +13,8 @@ import { Transitions } from "./Transitions";
 export async function SiteShell({ ctx, children }: { ctx: SiteContext; children: React.ReactNode }) {
   const t = ctx.site.theme;
   const fonts = themeFontsHref(t);
-  const inlined = await inlineFonts(fonts, [t.fonts.display.family, t.fonts.body.family]);
+  const wanted = [{ family: t.fonts.display.family, weight: t.type.displayWeight }, { family: t.fonts.body.family, weight: 400 }];
+  const inlined = await inlineFonts(fonts, wanted, t.fonts.display.family);
   const commands = buildCommandItems(ctx);
   return (
     <div
@@ -31,7 +32,6 @@ export async function SiteShell({ ctx, children }: { ctx: SiteContext; children:
       data-underline={t.effects.underline}
     >
       <style id="pf-theme" dangerouslySetInnerHTML={{ __html: themeCss(t) }} />
-      {fonts && <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />}
       {/* The Latin files of the display and body fonts are needed for the first paint, so fetch them early. */}
       {inlined?.preload.map((url) => <link key={url} rel="preload" href={url} as="font" type="font/woff2" crossOrigin="anonymous" />)}
       {inlined ? (
@@ -40,6 +40,7 @@ export async function SiteShell({ ctx, children }: { ctx: SiteContext; children:
         fonts && (
           <>
             <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
             <link rel="stylesheet" href={fonts} precedence="default" />
           </>
         )

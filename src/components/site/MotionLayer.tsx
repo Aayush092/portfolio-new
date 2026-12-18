@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Cursor } from "./Cursor";
+import { isSkipped, settleGradually } from "./settle";
 
 type Cfg = {
   motion: "off" | "subtle" | "expressive";
@@ -80,6 +81,10 @@ export function MotionLayer() {
 
   const active = !!cfg && cfg.motion !== "off" && !reduced;
 
+  /* ---------- Layout of the sections below the first screen ---------- */
+  // Leaving the first page ends the lazy stage, so pages opened from it are laid out normally.
+  useEffect(() => settleGradually(), [pathname]);
+
   /* ---------- Reveals ---------- */
   useEffect(() => {
     if (!cfg) return;
@@ -106,6 +111,7 @@ export function MotionLayer() {
     const check = () => {
       checking = 0;
       for (const el of clipped) {
+        if (isSkipped(el)) continue;
         const r = el.getBoundingClientRect();
         if (el.isConnected && r.top + r.height * 0.06 > window.innerHeight * 0.94) continue;
         el.classList.add("is-in");
@@ -119,7 +125,7 @@ export function MotionLayer() {
     const scan = () => {
       queued = 0;
       for (const el of pending()) {
-        if (el.getBoundingClientRect().bottom < 0) el.classList.add("is-in");
+        if (window.scrollY > 0 && !isSkipped(el) && el.getBoundingClientRect().bottom < 0) el.classList.add("is-in");
         else if (el.dataset.reveal === "clip") clipped.add(el);
         else io.observe(el);
       }
@@ -195,6 +201,7 @@ export function MotionLayer() {
     // Elements are looked up once and again only when the page changes, not every frame.
     let hero: HTMLElement | null = null;
     let panels: HTMLElement[] = [];
+    let panelsNear = false;
     let mqs: { el: HTMLElement; track: HTMLElement | null; group: HTMLElement | null; w: number; seen: boolean }[] = [];
     let progress: HTMLElement | null = null;
     let raf = 0;
@@ -221,19 +228,31 @@ export function MotionLayer() {
       }
       wake();
     }, { rootMargin: "-1px 0px" }); // A section that only touches the edge of the screen is not in view.
+    // Panels are measured only while their stack is within a screen of the visitor.
+    const near = new IntersectionObserver(
+      ([e]) => {
+        panelsNear = e.isIntersecting;
+        wake();
+      },
+      { rootMargin: "100% 0px" },
+    );
     const collect = () => {
       hero = parallax ? site.querySelector<HTMLElement>(".hero") : null;
       panels = parallax ? Array.from(site.querySelectorAll<HTMLElement>(".panel")) : [];
       progress = site.querySelector<HTMLElement>(".read-progress");
       ro.disconnect();
       io.disconnect();
+      near.disconnect();
+      panelsNear = false;
+      const stack = panels[0]?.parentElement;
+      if (stack) near.observe(stack);
       // The page itself is watched too: when its height changes, so do progress and panel depth.
       ro.observe(site);
       mqs = active
         ? Array.from(site.querySelectorAll<HTMLElement>(".mq")).map((el) => {
             const group = el.querySelector<HTMLElement>(".mq-group");
             if (group) ro.observe(group);
-            return { el, track: el.querySelector<HTMLElement>(".mq-track"), group, w: group?.offsetWidth ?? 0, seen: false };
+            return { el, track: el.querySelector<HTMLElement>(".mq-track"), group, w: 0, seen: false }; // The observer above fills in `w`.
           })
         : [];
       if (active) site.querySelectorAll(".hero, .mq").forEach((el) => io.observe(el));
@@ -258,12 +277,12 @@ export function MotionLayer() {
 
       // Read layout first, then write, so each frame lays out at most once.
       const heroH = hero?.offsetHeight ?? 1;
-      const tops = panels.map((p) => p.getBoundingClientRect().top);
+      const tops = panelsNear ? panels.map((p) => p.getBoundingClientRect().top) : [];
       const docH = progress ? root.scrollHeight - vh : 0;
 
       if (progress) put(progress, "--sp", docH > 0 ? clamp(y / docH).toFixed(4) : "0", written);
       if (hero) put(hero, "--hp", clamp(y / heroH).toFixed(3), written);
-      panels.forEach((p, i) => put(p, "--d", i < panels.length - 1 ? clamp(1 - tops[i + 1] / vh).toFixed(3) : "0", written));
+      if (panelsNear) panels.forEach((p, i) => put(p, "--d", i < panels.length - 1 ? clamp(1 - tops[i + 1] / vh).toFixed(3) : "0", written));
 
       const sv = clamp(vel / 2600, -1, 1).toFixed(2);
       for (const m of mqs) {
@@ -293,6 +312,7 @@ export function MotionLayer() {
       mo.disconnect();
       ro.disconnect();
       io.disconnect();
+      near.disconnect();
       site.querySelectorAll<HTMLElement>(".mq-track").forEach((t) => (t.style.transform = ""));
       site.querySelectorAll<HTMLElement>(".mq").forEach((m) => m.style.removeProperty("--sv"));
       site.querySelectorAll<HTMLElement>(".hero").forEach((h) => h.style.removeProperty("--hp"));

@@ -63,8 +63,8 @@ Create one with **New project**. Drag rows to set the order on the site; the **s
 | **Your role** | 120 | Case study details | e.g. *Lead engineer, on contract* |
 | **Team** | 160 | Case study details | e.g. *2 engineers, 1 designer* |
 | **Timeline** | 120 | Case study details | e.g. *7 months, 2025* |
-| **Stack** | up to 20, each 40 | Tags, panel stack line, Work page filters | Main technologies only (5–6 reads best) |
-| **Tags** | up to 20, each 40 | Work page filters | Industry or type: *Logistics*, *Open source*, *Mobile* |
+| **Stack** | up to 20, each 40 | Tags, panel stack line, the Work page's *Built with* picker, links from Skills | Main technologies only (5–6 reads best) |
+| **Tags** | up to 20, each 40 | Work page filter buttons | One or two broad groups shared between projects, e.g. *AI*, *Web platforms*, *Real-time*. The first eight groups show, in the order of your projects |
 | **Live site / Source code** | `https://` links | Buttons under the case-study intro | Only public links |
 | **Page title** (SEO) | 120 (aim for 60) | Browser tab, search results | Leave empty to use the title |
 | **Description** (SEO) | 320 (aim for 160) | Search results, link previews | Leave empty to use the summary |
@@ -150,6 +150,8 @@ Every section has a **show/hide switch**, a **Layout** picker and a **Link ancho
 | **Services** | Background; show status, terms and next opening; button label and link |
 | **About** | Show portrait, links, CV download |
 | **Experience** | Show summaries |
+| **Numbers** (add any number) | Figures, one per line as `80%+ \| cut in AI model cost` (four fit in a row, eight at most); count up from zero; background. Real, checkable numbers only |
+| **Skills** | Skills, one group per line as `Databases: PostgreSQL, MySQL`; link skills to projects; background. A skill links to the Work page when a published project has it in its **Stack** |
 | **Contact** | Background; show the form; show the email |
 | **Text** (add any number) | Heading; body (formatting); background |
 | **Call to action** (add any number) | Heading; background; button label and link |

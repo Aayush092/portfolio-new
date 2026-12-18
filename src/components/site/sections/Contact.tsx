@@ -1,4 +1,4 @@
-import { FitText } from "@/components/site/FitText";
+import { FitLine } from "@/components/site/FitLine";
 import type { SiteContext } from "@/lib/site/context";
 import type { Section } from "@/lib/site/schema";
 import { sectionOption } from "@/lib/site/sections";
@@ -59,7 +59,7 @@ export function Contact({ section, ctx }: { section: Section; ctx: SiteContext }
         </h2>
         {showEmail && (
           <a className="contact-big" href={`mailto:${email}`} data-cursor-label="Write to me">
-            <FitText text={email} className="display-email" max={240} reveal="letters" />
+            <FitLine ctx={ctx} asTyped text={email} className="display-email" max={240} reveal="letters" />
           </a>
         )}
         <div className="contact-row" data-reveal="up">

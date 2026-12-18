@@ -1,5 +1,5 @@
 import { alpha, mix } from "@/lib/color";
-import type { Palette, ThemeTokens } from "@/lib/site/schema";
+import type { FontChoice, Palette, ThemeTokens } from "@/lib/site/schema";
 import { fontStack, googleFontsHref } from "./fonts";
 
 function paletteVars(p: Palette) {
@@ -129,7 +129,21 @@ function darkRules(t: ThemeTokens) {
   return inDark(t, rules);
 }
 
+/**
+ * The same font in a single weight, a file less than half the size of the one that holds them all.
+ * (Asking for two weights already gets the full file.) Left alone for a weight between the standard ones.
+ */
+function oneWeight(font: FontChoice, wanted: number): FontChoice {
+  const [tags, values] = font.spec.split("@");
+  const range = values?.split(",")[tags.split(",").indexOf("wght")]?.match(/^(\d+)\.\.(\d+)$/);
+  if (!range) return font;
+  const weight = Math.min(Number(range[2]), Math.max(Number(range[1]), wanted));
+  return weight % 100 === 0 ? { ...font, spec: `wght@${weight}` } : font;
+}
+
 export function themeFontsHref(t: ThemeTokens) {
-  return googleFontsHref([t.fonts.display, t.fonts.body, t.fonts.mono]);
+  // Headlines all use the theme's weight, and code the regular one. Fonts with a width axis animate it, so they stay whole.
+  const display = t.fonts.display.wdth ? t.fonts.display : oneWeight(t.fonts.display, t.type.displayWeight);
+  return googleFontsHref([display, t.fonts.body, oneWeight(t.fonts.mono, 400)]);
 }
 

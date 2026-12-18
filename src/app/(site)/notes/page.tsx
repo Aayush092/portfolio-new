@@ -43,7 +43,7 @@ export default async function NotesIndex() {
               <Icon name="rss" size={15} /> Follow with RSS
             </a>
           </p>
-          {tags.length > 1 && <WorkFilter tags={tags} />}
+          {tags.length > 1 && <WorkFilter groups={tags} noun="note" />}
         </header>
         <div className="wrap notes-page">
           {posts.length === 0 ? (

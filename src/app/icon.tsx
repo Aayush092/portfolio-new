@@ -15,7 +15,7 @@ export default async function Icon() {
   const radius = Math.min(32, Math.round(t.shape.radius * 1.4));
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: t.light.text, color: t.light.bg, fontSize: 34, fontFamily: font ? "Display" : undefined, letterSpacing: "-0.02em" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: t.light.text, color: t.light.bg, fontSize: 34, letterSpacing: "-0.02em", ...(font ? { fontFamily: "Display" } : {}) }}>
         {text}
       </div>
     ),

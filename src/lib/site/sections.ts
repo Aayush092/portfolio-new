@@ -76,6 +76,20 @@ export const SECTION_DEFS: Record<SectionType, SectionDef> = {
       { key: "scrollBoost", label: "Speed up while scrolling", kind: "toggle", default: true },
     ],
   },
+  numbers: {
+    type: "numbers",
+    label: "Numbers",
+    description: "Your best results, set huge. They count up as they scroll into view.",
+    repeatable: true,
+    variants: [{ id: "band", label: "Band", description: "Up to four figures in a row, each with a line about it." }],
+    defaults: { title: "", intro: "", anchor: "", variant: "band" },
+    fields: [
+      { key: "items", label: "Figures", kind: "textarea", default: "40% | faster page loads\n12 | projects shipped", help: "One per line: the figure, a | and what it means. Use real results only." },
+      { key: "countUp", label: "Count up from zero", kind: "toggle", default: true },
+      { key: "field", label: "Background", kind: "select", default: "none", choices: fieldChoices },
+      { key: "fieldColor", label: "Custom background", kind: "color", default: "#FFD23F", showWhen: { key: "field", equals: "custom" } },
+    ],
+  },
   work: {
     type: "work",
     label: "Selected work",
@@ -157,6 +171,19 @@ export const SECTION_DEFS: Record<SectionType, SectionDef> = {
     ],
     defaults: { title: "Experience", intro: "", anchor: "experience", variant: "table" },
     fields: [{ key: "showSummary", label: "Show summaries", kind: "toggle", default: true }],
+  },
+  skills: {
+    type: "skills",
+    label: "Skills",
+    description: "What you work with, in groups. Skills your projects use link to those projects.",
+    repeatable: false,
+    variants: [{ id: "rows", label: "Rows", description: "A row per group, with a chip for each skill." }],
+    defaults: { title: "Skills", intro: "A number shows how many projects here use that skill. Select it to see them.", anchor: "skills", variant: "rows" },
+    fields: [
+      { key: "groups", label: "Skills", kind: "textarea", default: "Languages: TypeScript, JavaScript\nDatabases: PostgreSQL", help: "One group per line: its name, a colon, then skills separated by commas." },
+      { key: "linkProjects", label: "Link skills to projects", kind: "toggle", default: true, help: "Matches each skill against the Stack of your published projects." },
+      { key: "band", label: "Background", kind: "select", default: "none", choices: [{ value: "none", label: "None" }, { value: "surface", label: "Surface" }, { value: "inverted", label: "Inverted" }] },
+    ],
   },
   contact: {
     type: "contact",

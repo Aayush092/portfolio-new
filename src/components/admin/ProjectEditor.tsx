@@ -174,7 +174,7 @@ export function ProjectEditor({ project, media: initialMedia, siteUrl, suggestio
               <Field label="Stack" hint="Press Enter or comma after each one.">
                 <ChipInput label="Stack" value={f.stack} onChange={(stack) => d.set({ ...f, stack })} placeholder="Next.js, PostgreSQL…" suggestions={suggestions} />
               </Field>
-              <Field label="Tags" hint="Used for filters on the work page.">
+              <Field label="Tags" hint="Groups for the filters on the work page, such as AI or Real-time. Keep to one or two.">
                 <ChipInput label="Tags" value={f.tags} onChange={(tags) => d.set({ ...f, tags })} placeholder="Logistics, Open source…" />
               </Field>
             </div>

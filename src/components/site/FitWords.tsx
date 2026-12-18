@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ElementType } from "react";
+import { isSkipped } from "./settle";
 import { Words } from "./Text";
 
 /**
@@ -21,11 +22,19 @@ export function FitWords({ text, as: Tag = "h3", className, reveal }: { text: st
       // 1% short of the edge, because letter widths do not scale exactly with the font size.
       if (room && widest > room) el.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(el).fontSize) * room * 0.99) / widest)}px`;
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    // The observer reports once at the start, and only when the section is laid out: until then, measuring would force it.
+    let raf = 0;
+    const soon = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    };
+    const ro = new ResizeObserver(soon);
     ro.observe(parent);
-    document.fonts?.ready.then(fit).catch(() => {});
-    return () => ro.disconnect();
+    document.fonts?.ready.then(() => isSkipped(el) || soon()).catch(() => {});
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, [text]);
 
   return (
