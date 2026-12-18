@@ -24,19 +24,18 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return (typeof patch === typeof base ? patch : base) as T;
 }
 
+/** One part of the site, merged over its defaults and validated. Invalid data falls back to the defaults. */
+export function normalizePart<K extends EditableSiteKey>(key: K, raw: unknown): SiteData[K] {
+  const result = SITE_PART_SCHEMAS[key].safeParse(deepMerge(DEFAULT_SITE[key], raw));
+  if (result.success) return result.data as SiteData[K];
+  console.warn(`[site] Stored "${key}" is invalid, using defaults:`, result.error.issues[0]?.message);
+  return DEFAULT_SITE[key];
+}
+
 /** Turns whatever is stored into a complete, valid SiteData. Invalid parts fall back to defaults. */
 export function normalizeSite(raw: unknown): SiteData {
-  const merged = deepMerge(DEFAULT_SITE, raw) as SiteData;
-  const out = { ...merged } as Record<string, unknown>;
-  for (const key of Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]) {
-    const result = SITE_PART_SCHEMAS[key].safeParse(merged[key]);
-    if (result.success) {
-      out[key] = result.data;
-    } else {
-      console.warn(`[site] Stored "${key}" is invalid, using defaults:`, result.error.issues[0]?.message);
-      out[key] = DEFAULT_SITE[key];
-    }
-  }
+  const out = { ...deepMerge(DEFAULT_SITE, raw) } as Record<string, unknown>;
+  for (const key of Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]) out[key] = normalizePart(key, isPlain(raw) ? raw[key] : undefined);
   out.version = 1;
   return out as SiteData;
 }

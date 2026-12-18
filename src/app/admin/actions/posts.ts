@@ -57,9 +57,11 @@ export async function savePost(id: string, input: PostInput) {
   return run(async () => {
     const user = await assertUser();
     const data = PostInput.parse(input);
-    const clash = await db.post.findFirst({ where: { slug: data.slug, NOT: { id } } });
+    const [clash, current] = await Promise.all([
+      db.post.findFirst({ where: { slug: data.slug, NOT: { id } }, select: { title: true } }),
+      db.post.findUniqueOrThrow({ where: { id }, select: { slug: true, status: true, publishedAt: true } }),
+    ]);
     if (clash) throw new Error(`The slug "${data.slug}" is already used by "${clash.title}".`);
-    const current = await db.post.findUniqueOrThrow({ where: { id } });
     // Publishing without a date stamps it now; a draft keeps whatever date it had.
     const publishedAt = data.publishedAt ? new Date(data.publishedAt) : data.status === "PUBLISHED" ? (current.publishedAt ?? new Date()) : current.publishedAt;
     const updated = await db.post.update({

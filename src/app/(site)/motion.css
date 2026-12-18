@@ -20,7 +20,8 @@ html.lenis, html.lenis body { height: auto; }
 [data-reveal="title"] > :not(.rw):not(:has(.rw)) { transition: opacity 0.9s ease, translate 1.1s var(--ease); transition-delay: 0.28s; }
 [data-reveal="up"] { transition: opacity 0.9s ease, translate 1.15s var(--ease); }
 [data-reveal="rows"] > * { transition: opacity 0.85s ease, translate 1.1s var(--ease); transition-delay: calc(min(var(--ri, 0), 8) * 85ms); }
-[data-reveal="clip"] { transition: clip-path 1.3s var(--ease-io); }
+/* Ends on an inset, not "none", so the wipe can animate; the negative inset leaves room for shadows. */
+[data-reveal="clip"] { clip-path: inset(-80px); transition: clip-path 1.3s var(--ease-io); }
 [data-reveal="clip"] .media { transition: transform 1.1s var(--ease), scale 1.8s var(--ease); }
 [data-reveal="letters"] .l { transition: translate 1.05s var(--ease), transform 0.5s var(--ease); transition-delay: calc(min(var(--i, 0), 40) * 24ms), calc(var(--i, 0) * 14ms); }
 [data-reveal="letters"] .fit-inner { overflow: clip; padding-block: 0.08em; margin-block: -0.08em; }
@@ -179,6 +180,8 @@ svg.mq-sep { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap
 .mq-sep--dot { width: 0.2em; height: 0.2em; border-radius: 50%; background: currentColor; }
 .mq-sep--text { width: auto; height: auto; font-family: var(--f-display); font-weight: var(--fw-display); line-height: 1; opacity: 0.45; }
 @keyframes spin { to { rotate: 360deg; } }
+/* MotionLayer marks these sections when they leave the screen. */
+[data-offscreen] svg.mq-sep, [data-offscreen] .clock-colon, [data-offscreen] .hero-cue i::after { animation-play-state: paused; }
 
 /* ---------- Stacked project panels ---------- */
 .panel { border-radius: clamp(18px, 2.6vw, 40px) clamp(18px, 2.6vw, 40px) 0 0; box-shadow: 0 -30px 60px -34px rgba(0, 0, 0, 0.5); }
@@ -224,6 +227,35 @@ svg.mq-sep { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap
   83% { transform: translate(-60px, -26px); }
 }
 
+/* ---------- Menus and dialogs ----------
+   Opened and closed by usePresence (presence.ts), which keeps them mounted while they close. */
+@keyframes pf-fade-in { from { opacity: 0; } }
+@keyframes pf-fade-out { to { opacity: 0; } }
+@keyframes pf-cmd-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes pf-cmd-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes pf-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+@keyframes pf-menu-out { to { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+@keyframes pf-drop-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes pf-drop-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes pf-rise-in { from { opacity: 0; transform: translateY(40px); } }
+@keyframes pf-sent-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+.cmd-backdrop { animation: pf-fade-in 0.18s ease both; }
+.cmd-dialog { animation: pf-cmd-in 0.32s var(--ease) both; }
+.cmd-backdrop[data-state="closed"] { animation: pf-fade-out 0.18s ease both; pointer-events: none; }
+.cmd-backdrop[data-state="closed"] .cmd-dialog { animation: pf-cmd-out 0.18s ease both; }
+.theme-menu { animation: pf-menu-in 0.24s var(--ease) both; }
+.theme-menu[data-state="closed"] { animation: pf-menu-out 0.14s ease both; pointer-events: none; }
+.mobile-menu { animation: pf-drop-in 0.45s var(--ease-io) both; }
+.mobile-menu[data-state="closed"] { animation: pf-drop-out 0.45s var(--ease-io) both; pointer-events: none; }
+.mobile-menu li { animation: pf-rise-in 0.5s var(--ease) calc(0.12s + var(--i, 0) * 50ms) both; }
+.cform-sent { animation: pf-sent-in 0.45s var(--ease) both; }
+.cform--again { animation: pf-fade-in 0.3s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .cmd-backdrop, .cmd-dialog, .theme-menu, .mobile-menu, .mobile-menu li, .cform-sent, .cform--again { animation: none !important; }
+  :is(.cmd-backdrop, .theme-menu, .mobile-menu)[data-state="closed"] { display: none; }
+  .cmd-hl, .cs-toc-bar { transition: none; }
+}
+
 /* ---------- Page transitions ---------- */
 .pt { position: fixed; inset: 0; z-index: 180; visibility: hidden; pointer-events: none; }
 .pt:not([data-phase="idle"]) { visibility: visible; pointer-events: auto; }
@@ -232,20 +264,20 @@ svg.mq-sep { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap
 .pt-layer--b { background: var(--pt-color, var(--c-accent)); }
 
 .pt--wipe .pt-layer { transform: translateY(101%); }
-.pt--wipe[data-phase="cover"] .pt-layer--a { animation: pt-up-in 0.75s var(--ease-io) both; }
-.pt--wipe[data-phase="cover"] .pt-layer--b { animation: pt-up-in 0.75s var(--ease-io) 0.12s both; }
+.pt--wipe[data-phase="cover"] .pt-layer--a { animation: pt-up-in 0.5s var(--ease-io) both; }
+.pt--wipe[data-phase="cover"] .pt-layer--b { animation: pt-up-in 0.5s var(--ease-io) 0.08s both; }
 .pt--wipe[data-phase="covered"] .pt-layer { transform: none; }
-.pt--wipe[data-phase="reveal"] .pt-layer--b { animation: pt-up-out 0.8s var(--ease-io) 0.05s both; }
-.pt--wipe[data-phase="reveal"] .pt-layer--a { animation: pt-up-out 0.8s var(--ease-io) 0.18s both; }
+.pt--wipe[data-phase="reveal"] .pt-layer--b { animation: pt-up-out 0.55s var(--ease-io) both; }
+.pt--wipe[data-phase="reveal"] .pt-layer--a { animation: pt-up-out 0.55s var(--ease-io) 0.1s both; }
 @keyframes pt-up-in { from { transform: translateY(101%); border-radius: 50% 50% 0 0 / 18vh 18vh 0 0; } to { transform: none; border-radius: 0; } }
 @keyframes pt-up-out { from { transform: none; border-radius: 0; } to { transform: translateY(-101%); border-radius: 0 0 50% 50% / 0 0 18vh 18vh; } }
 
 .pt--curtain .pt-layer { transform: scaleX(0); transform-origin: 0 50%; }
-.pt--curtain[data-phase="cover"] .pt-layer--a { animation: pt-x-in 0.65s var(--ease-io) both; }
-.pt--curtain[data-phase="cover"] .pt-layer--b { animation: pt-x-in 0.65s var(--ease-io) 0.1s both; }
+.pt--curtain[data-phase="cover"] .pt-layer--a { animation: pt-x-in 0.45s var(--ease-io) both; }
+.pt--curtain[data-phase="cover"] .pt-layer--b { animation: pt-x-in 0.45s var(--ease-io) 0.08s both; }
 .pt--curtain[data-phase="covered"] .pt-layer { transform: none; }
-.pt--curtain[data-phase="reveal"] .pt-layer--b { animation: pt-x-out 0.7s var(--ease-io) 0.05s both; }
-.pt--curtain[data-phase="reveal"] .pt-layer--a { animation: pt-x-out 0.7s var(--ease-io) 0.16s both; }
+.pt--curtain[data-phase="reveal"] .pt-layer--b { animation: pt-x-out 0.5s var(--ease-io) both; }
+.pt--curtain[data-phase="reveal"] .pt-layer--a { animation: pt-x-out 0.5s var(--ease-io) 0.1s both; }
 @keyframes pt-x-in { from { transform: scaleX(0); transform-origin: 0 50%; } to { transform: scaleX(1); transform-origin: 0 50%; } }
 @keyframes pt-x-out { from { transform: scaleX(1); transform-origin: 100% 50%; } to { transform: scaleX(0); transform-origin: 100% 50%; } }
 
@@ -261,9 +293,8 @@ svg.mq-sep { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap
 .pt-label-in { max-width: 14ch; }
 .pt-w { display: inline-flex; overflow: clip; padding-block: 0.1em; margin-block: -0.1em; vertical-align: top; }
 .pt-l { display: inline-block; translate: 0 112%; }
-.pt[data-phase="cover"] .pt-l { animation: pt-l-in 0.8s var(--ease) both; animation-delay: calc(0.42s + min(var(--i), 24) * 24ms); }
-.pt[data-phase="covered"] .pt-l { translate: none; }
-.pt[data-phase="reveal"] .pt-l { animation: pt-l-out 0.5s var(--ease-io) both; animation-delay: calc(min(var(--i), 24) * 10ms); }
+.pt:is([data-phase="cover"], [data-phase="covered"]) .pt-l { animation: pt-l-in 0.5s var(--ease) both; animation-delay: calc(0.2s + min(var(--i), 24) * 12ms); }
+.pt[data-phase="reveal"] .pt-l { animation: pt-l-out 0.4s var(--ease-io) both; animation-delay: calc(min(var(--i), 24) * 10ms); }
 @keyframes pt-l-in { from { translate: 0 112%; } to { translate: 0 0; } }
 @keyframes pt-l-out { from { translate: 0 0; } to { translate: 0 -112%; } }
 

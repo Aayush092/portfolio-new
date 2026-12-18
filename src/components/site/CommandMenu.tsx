@@ -1,8 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
+import { ModKey } from "@/components/ModKey";
+import { slideHighlight, usePresence } from "./presence";
 import { setChoice } from "./theme-client";
 
 export type CommandItem = {
@@ -47,6 +48,7 @@ function Palette({
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const hlRef = useRef<HTMLSpanElement>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -74,6 +76,7 @@ function Palette({
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
+  useLayoutEffect(() => slideHighlight(hlRef.current, listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)), [active, results]);
 
   const run = useCallback(
     (item: CommandItem, el?: HTMLElement | null) => {
@@ -139,6 +142,7 @@ function Palette({
         <kbd>esc</kbd>
       </div>
       <div className="cmd-list" ref={listRef} id={`${uid}-list`} role="listbox" aria-label="Results" data-lenis-prevent="">
+        <span ref={hlRef} className="cmd-hl" aria-hidden="true" />
         {groups.map((g) => (
           <div className="cmd-group" key={g.name} role="presentation">
             <p className="cmd-group-label">{g.name}</p>
@@ -146,7 +150,6 @@ function Palette({
               const isActive = index === active;
               const content = (
                 <>
-                  {isActive && <motion.span layoutId={`${uid}-hl`} className="cmd-hl" transition={{ type: "spring", stiffness: 600, damping: 42 }} />}
                   <span className="cmd-ico">
                     {item.icon === "swatch" ? (
                       <span className="cmd-swatch" style={{ background: item.color }} />
@@ -209,6 +212,7 @@ function Palette({
 /** The ⌘K menu. Opens from the keyboard shortcut or any element that dispatches `pf:command`. */
 export function CommandMenu({ items, email }: { items: CommandItem[]; email: string }) {
   const [open, setOpen] = useState(false);
+  const { mounted, state } = usePresence(open, 180);
   const lastFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -238,32 +242,13 @@ export function CommandMenu({ items, email }: { items: CommandItem[]; email: str
     window.dispatchEvent(new CustomEvent("pf:scroll-lock", { detail: open }));
   }, [open]);
 
+  if (!mounted) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="cmd-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
-        >
-          <motion.div
-            className="cmd-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Search"
-            initial={{ opacity: 0, y: 16, scale: 0.97, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: 8, scale: 0.98, filter: "blur(4px)" }}
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          >
-            <Palette items={items} email={email} autoFocus onClose={() => setOpen(false)} />
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="cmd-backdrop" data-state={state} onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div className="cmd-dialog" role="dialog" aria-modal="true" aria-label="Search">
+        <Palette items={items} email={email} autoFocus onClose={() => setOpen(false)} />
+      </div>
+    </div>
   );
 }
 
@@ -273,10 +258,10 @@ export function InlineCommand({ items, email }: { items: CommandItem[]; email: s
 
 export function CommandButton({ label = "Search" }: { label?: string }) {
   return (
-    <button type="button" className="nav-cmd" onClick={() => window.dispatchEvent(new Event("pf:command"))} aria-label="Open search (Command K)">
+    <button type="button" className="nav-cmd" onClick={() => window.dispatchEvent(new Event("pf:command"))} aria-label="Open search" aria-keyshortcuts="Control+K Meta+K">
       <Icon name="search" size={16} />
       <span className="nav-cmd-label">{label}</span>
-      <kbd>⌘K</kbd>
+      <ModKey k="K" />
     </button>
   );
 }

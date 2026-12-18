@@ -1,6 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requestMeta } from "@/lib/auth/session";
@@ -76,16 +77,15 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
 
   const { ip, userAgent } = await requestMeta();
   const ipHash = ip ? createHash("sha256").update(`${process.env.ANALYTICS_SALT ?? ""}|${ip}`).digest("hex").slice(0, 32) : null;
-  if (ipHash) {
-    const [hour, day] = await Promise.all([
-      db.message.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 3600_000) } } }),
-      db.message.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 86400_000) } } }),
-    ]);
-    if (hour >= 5 || day >= 15) return { status: "error", message: "You have sent several messages recently. Email me directly instead.", values };
-  }
-
   const hash = bodyHash(parsed.data.body);
-  const repeats = await db.message.count({ where: { bodyHash: hash, createdAt: { gte: new Date(Date.now() - 30 * 86400_000) } } });
+  const since = (ms: number) => ({ gte: new Date(Date.now() - ms) });
+  const [hour, day, repeats] = await Promise.all([
+    ipHash ? db.message.count({ where: { ipHash, createdAt: since(3600_000) } }) : 0,
+    ipHash ? db.message.count({ where: { ipHash, createdAt: since(86400_000) } }) : 0,
+    db.message.count({ where: { bodyHash: hash, createdAt: since(30 * 86400_000) } }),
+  ]);
+  if (hour >= 5 || day >= 15) return { status: "error", message: "You have sent several messages recently. Email me directly instead.", values };
+
   const blockedWords = site.features.spamWords.split(",");
   const verdict = scoreMessage(parsed.data, { blockedWords, repeats });
   const spam = verdict.score >= SPAM_THRESHOLD;
@@ -103,7 +103,8 @@ export async function sendMessage(_prev: ContactState, form: FormData): Promise<
       status: spam ? "SPAM" : "NEW",
     },
   });
-  // Spam is kept for review but never emailed.
-  if (!spam) await notify(parsed.data.name, parsed.data.email, parsed.data.body);
+  // Spam is kept for review but never emailed. The message is already saved, so the visitor gets
+  // their confirmation without waiting for the email service.
+  if (!spam) after(() => notify(parsed.data.name, parsed.data.email, parsed.data.body));
   return { status: "ok", message: site.contact.successMessage };
 }

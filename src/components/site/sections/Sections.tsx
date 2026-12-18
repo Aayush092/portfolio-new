@@ -15,14 +15,14 @@ export function Sections({ ctx, commands }: { ctx: SiteContext; commands: Comman
     <>
       {ctx.site.sections
         .filter((s) => s.visible)
-        .map((section) => {
+        .map((section, i) => {
           switch (section.type) {
             case "hero":
               return <Hero key={section.id} section={section} ctx={ctx} commands={commands} />;
             case "marquee":
               return <Marquee key={section.id} section={section} />;
             case "work":
-              return <Work key={section.id} section={section} ctx={ctx} />;
+              return <Work key={section.id} section={section} ctx={ctx} lead={i === 0} />;
             case "services":
               return <Services key={section.id} section={section} ctx={ctx} />;
             case "about":

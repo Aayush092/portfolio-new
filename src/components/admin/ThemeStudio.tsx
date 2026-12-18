@@ -5,7 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { applyPreset, deleteCustomTheme, saveCustomTheme, saveSitePart } from "@/app/admin/actions/site";
 import { Icon } from "@/components/Icon";
 import { contrast, mix, readableOn } from "@/lib/color";
-import { PALETTE_KEYS, type FontChoice, type Palette, type ThemeTokens } from "@/lib/site/schema";
+import type { FontChoice, Palette, ThemeTokens } from "@/lib/site/schema";
 import { FONT_CATALOG, fontStack, googleFontsHref } from "@/lib/theme/fonts";
 import { PRESETS } from "@/lib/theme/presets";
 import { LivePreview } from "./LivePreview";
@@ -24,6 +24,7 @@ const TOKEN_INFO: Record<keyof Palette, { label: string; hint: string; against?:
   accent: { label: "Accent", hint: "Buttons, colour fields and highlights" },
   accentText: { label: "Text on accent", hint: "Anything set on the accent colour", against: "accent" },
 };
+const PALETTE_KEYS = Object.keys(TOKEN_INFO) as (keyof Palette)[];
 
 const ACCENTS = ["#FFD23F", "#2E46F0", "#FF4FA3", "#BDB0FF", "#1E9B76", "#EF5B3B", "#0E8A7A", "#14213A"];
 

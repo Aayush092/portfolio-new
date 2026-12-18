@@ -2,10 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_SITE } from "./defaults";
-import { normalizeSite } from "./normalize";
+import { normalizePart, normalizeSite } from "./normalize";
 import { SITE_PART_SCHEMAS, type EditableSiteKey, type SiteData } from "./schema";
 
 export const CONFIG_ID = "main";
@@ -47,9 +48,12 @@ export async function getPublishedSite(): Promise<SiteData> {
   return readPublished();
 }
 
-export async function getDraftSite(): Promise<SiteData> {
-  return normalizeSite((await readRow()).draft);
-}
+// While a page renders, its layout and its content both need the settings; they share one read and
+// one validation. Server actions run outside a render, where `cache` does nothing, so they always
+// read fresh data after a write.
+const rowForRender = cache(readRow);
+
+export const getDraftSite = cache(async (): Promise<SiteData> => normalizeSite((await rowForRender()).draft));
 
 /** Public pages read the draft while an editor is previewing, otherwise the published copy. */
 export async function getSiteForRequest(): Promise<{ site: SiteData; preview: boolean }> {
@@ -80,12 +84,20 @@ export function changedParts(a: SiteData, b: SiteData) {
   return (Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]).filter((k) => stable(a[k]) !== stable(b[k]));
 }
 
-export async function getDraftStatus() {
-  const row = await readRow();
-  const draft = normalizeSite(row.draft);
-  const published = normalizeSite(row.published);
-  return { changed: changedParts(draft, published), publishedAt: row.publishedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() };
+/** The same for two stored copies. Parts stored identically can't differ, so only the others are validated. */
+export function changedStoredParts(a: unknown, b: unknown) {
+  const part = (v: unknown, k: string) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined);
+  return (Object.keys(SITE_PART_SCHEMAS) as EditableSiteKey[]).filter((k) => {
+    const x = part(a, k);
+    const y = part(b, k);
+    return stable(x) !== stable(y) && stable(normalizePart(k, x)) !== stable(normalizePart(k, y));
+  });
 }
+
+export const getDraftStatus = cache(async () => {
+  const row = await rowForRender();
+  return { changed: changedStoredParts(row.draft, row.published), publishedAt: row.publishedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() };
+});
 
 const KEEP_VERSIONS = 50;
 

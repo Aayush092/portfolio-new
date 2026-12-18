@@ -1,9 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { usePresence } from "./presence";
 
 /**
  * Sticky navigation: gains a backdrop once the page scrolls, slides away while the visitor
@@ -44,6 +44,7 @@ export function NavScrollState({ sticky }: { sticky: boolean }) {
 
 export function MobileMenu({ links, name }: { links: { label: string; href: string }[]; name: string }) {
   const [open, setOpen] = useState(false);
+  const menu = usePresence(open, 450);
   const pathname = usePathname();
   const btn = useRef<HTMLButtonElement>(null);
 
@@ -62,37 +63,25 @@ export function MobileMenu({ links, name }: { links: { label: string; href: stri
       <button ref={btn} type="button" className="nav-icon nav-menu-btn" aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((o) => !o)}>
         <Icon name={open ? "x" : "menu"} size={20} />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="mobile-menu"
-            data-lenis-prevent=""
-            initial={{ clipPath: "inset(0 0 100% 0)" }}
-            animate={{ clipPath: "inset(0 0 0% 0)" }}
-            exit={{ clipPath: "inset(0 0 100% 0)" }}
-            transition={{ duration: 0.5, ease: [0.7, 0, 0.2, 1] }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
-          >
-            <div className="mobile-menu-head">
-              <span className="nav-brand">{name}</span>
-              <button type="button" className="nav-icon" aria-label="Close menu" onClick={() => setOpen(false)}>
-                <Icon name="x" size={20} />
-              </button>
-            </div>
-            <ul>
-              {links.map((l, i) => (
-                <motion.li key={l.href + l.label} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.05, duration: 0.5, ease: [0.2, 0.9, 0.1, 1] }}>
-                  <a className="display" href={l.href} onClick={() => setOpen(false)}>
-                    {l.label}
-                  </a>
-                </motion.li>
-              ))}
-            </ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {menu.mounted && (
+        <div className="mobile-menu" data-lenis-prevent="" data-state={menu.state} role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="mobile-menu-head">
+            <span className="nav-brand">{name}</span>
+            <button type="button" className="nav-icon" aria-label="Close menu" onClick={() => setOpen(false)}>
+              <Icon name="x" size={20} />
+            </button>
+          </div>
+          <ul>
+            {links.map((l, i) => (
+              <li key={l.href + l.label} style={{ "--i": i } as React.CSSProperties}>
+                <a className="display" href={l.href} onClick={() => setOpen(false)}>
+                  {l.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

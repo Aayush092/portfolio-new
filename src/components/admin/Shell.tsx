@@ -9,6 +9,7 @@ import { createProject } from "@/app/admin/actions/projects";
 import { discardSiteDraft, publishSite, undoLastPublish } from "@/app/admin/actions/site";
 import { PART_LABELS } from "@/app/admin/actions/_util";
 import { Icon, type IconName } from "@/components/Icon";
+import { ModKey } from "@/components/ModKey";
 import { StorageCtx } from "./media";
 import { useToast } from "./Toaster";
 import { Button, ConfirmDialog, Menu, Portal } from "./ui";
@@ -206,7 +207,7 @@ export function Shell({ user, changed, unread, site, projects, storage, children
           <button type="button" className="adm-search" onClick={() => setCmdOpen(true)}>
             <Icon name="search" size={16} />
             <span>Search or jump to…</span>
-            <kbd>⌘K</kbd>
+            <ModKey k="K" />
           </button>
           <div className="adm-top-right">
             {changed.length > 0 ? (

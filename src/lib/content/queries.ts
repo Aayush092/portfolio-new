@@ -70,6 +70,9 @@ const publishedProjects = unstable_cache(
   { tags: [TAGS.projects, TAGS.media], revalidate: 3600 },
 );
 
+/** Published projects only, whatever the request: for share images. */
+export const getPublishedProjects = () => publishedProjects();
+
 /** Published projects, or every project while an editor is previewing. */
 export async function getProjects(): Promise<ProjectDTO[]> {
   const dm = await draftMode();

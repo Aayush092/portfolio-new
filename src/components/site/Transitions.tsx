@@ -12,9 +12,11 @@ function prefersReduced() {
 }
 
 function smoothTo(el: HTMLElement) {
-  const lenis = (window as unknown as { __lenis?: { scrollTo(t: HTMLElement, o?: object): void } }).__lenis;
-  if (lenis) lenis.scrollTo(el, { offset: -8, duration: 1.4 });
-  else el.scrollIntoView({ behavior: prefersReduced() ? "auto" : "smooth", block: "start" });
+  const lenis = (window as unknown as { __lenis?: { start(): void; scrollTo(t: HTMLElement, o?: object): void } }).__lenis;
+  if (lenis) {
+    lenis.start(); // The open phone menu pauses it, and a paused scroller ignores scrollTo.
+    lenis.scrollTo(el, { offset: -8, duration: 1.4 });
+  } else el.scrollIntoView({ behavior: prefersReduced() ? "auto" : "smooth", block: "start" });
 }
 
 /**
@@ -110,7 +112,7 @@ export function Transitions({ style }: { style: Style }) {
     lastPath.current = pathname;
     if (safety.current) clearTimeout(safety.current);
     if (phase === "idle") return;
-    const wait = Math.max(0, (label ? 1150 : 700) - (performance.now() - startedAt.current));
+    const wait = Math.max(0, (label ? 850 : 480) - (performance.now() - startedAt.current));
     hold.current = setTimeout(() => setPhase("reveal"), phase === "covered" ? wait : wait + 50);
     return () => {
       if (hold.current) clearTimeout(hold.current);

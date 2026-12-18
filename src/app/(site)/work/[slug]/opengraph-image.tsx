@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { readableOn } from "@/lib/color";
-import { db } from "@/lib/db";
+import { getPublishedProjects } from "@/lib/content/queries";
 import { fitSize, ogFonts } from "@/lib/og";
 import { getPublishedSite } from "@/lib/site/store";
 
@@ -9,10 +9,15 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const revalidate = 3600;
 
+// Listing the projects lets each image be drawn once and cached, instead of on every request.
+export async function generateStaticParams() {
+  return (await getPublishedProjects().catch(() => [])).map((p) => ({ slug: p.slug }));
+}
+
 export default async function ProjectOgImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const site = await getPublishedSite();
-  const project = await db.project.findUnique({ where: { slug } });
+  const [site, projects] = await Promise.all([getPublishedSite(), getPublishedProjects()]);
+  const project = projects.find((p) => p.slug === slug);
   const t = site.theme;
   const bg = project?.color ?? t.light.accent;
   const fg = readableOn(bg);

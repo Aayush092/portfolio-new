@@ -15,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "@/components/Icon";
+import { ModKey } from "@/components/ModKey";
 import { contrastGrade, isHex } from "@/lib/color";
 
 /* ---------- Buttons ---------- */
@@ -546,7 +547,7 @@ export function SaveBar({ dirty, saving, onSave, onDiscard, label = "Unsaved cha
             Discard
           </Button>
           <Button className="b--save" onClick={onSave} loading={saving}>
-            Save <kbd style={{ marginLeft: 4 }}>⌘S</kbd>
+            Save <ModKey k="S" style={{ marginLeft: 4 }} />
           </Button>
         </motion.div>
       )}

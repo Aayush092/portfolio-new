@@ -62,8 +62,10 @@ export function MotionLayer() {
     mo.observe(site, { attributes: true, attributeFilter: ["data-motion", "data-reveal-style", "data-smooth", "data-cursor", "data-magnetic", "data-parallax"] });
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)");
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+    // The dashboard's thumbnail of the site is a still picture: nothing in it should animate.
+    const still = window.self !== window.top && !!window.frameElement?.hasAttribute("data-still");
     const sync = () => {
-      setReduced(rm.matches);
+      setReduced(rm.matches || still);
       setFinePointer(fine.matches);
     };
     sync();
@@ -97,15 +99,35 @@ export function MotionLayer() {
       },
       { rootMargin: "0px 0px -6% 0px", threshold: 0.06 },
     );
+    // Images wiped in with clip-path start fully clipped, and browsers count a fully clipped element
+    // as off screen, so the observer would never reveal them. Their position is checked instead.
+    const clipped = new Set<HTMLElement>();
+    let checking = 0;
+    const check = () => {
+      checking = 0;
+      for (const el of clipped) {
+        const r = el.getBoundingClientRect();
+        if (el.isConnected && r.top + r.height * 0.06 > window.innerHeight * 0.94) continue;
+        el.classList.add("is-in");
+        clipped.delete(el);
+      }
+    };
+    const onMove = () => {
+      if (clipped.size && !checking) checking = requestAnimationFrame(check);
+    };
     let queued = 0;
     const scan = () => {
       queued = 0;
       for (const el of pending()) {
         if (el.getBoundingClientRect().bottom < 0) el.classList.add("is-in");
+        else if (el.dataset.reveal === "clip") clipped.add(el);
         else io.observe(el);
       }
+      onMove();
     };
     scan();
+    window.addEventListener("scroll", onMove, { passive: true });
+    window.addEventListener("resize", onMove);
     const mo = new MutationObserver(() => {
       if (!queued) queued = requestAnimationFrame(scan);
     });
@@ -113,7 +135,10 @@ export function MotionLayer() {
     return () => {
       io.disconnect();
       mo.disconnect();
+      window.removeEventListener("scroll", onMove);
+      window.removeEventListener("resize", onMove);
       if (queued) cancelAnimationFrame(queued);
+      if (checking) cancelAnimationFrame(checking);
     };
   }, [cfg, active, pathname]);
 
@@ -170,36 +195,59 @@ export function MotionLayer() {
     // Elements are looked up once and again only when the page changes, not every frame.
     let hero: HTMLElement | null = null;
     let panels: HTMLElement[] = [];
-    let mqs: { el: HTMLElement; track: HTMLElement | null; group: HTMLElement | null; w: number }[] = [];
+    let mqs: { el: HTMLElement; track: HTMLElement | null; group: HTMLElement | null; w: number; seen: boolean }[] = [];
     let progress: HTMLElement | null = null;
-    const ro = new ResizeObserver(() => mqs.forEach((m) => (m.w = m.group?.offsetWidth ?? 0)));
+    let raf = 0;
+    let lastY = window.scrollY;
+    let lastT = performance.now();
+    let vel = 0;
+
+    // The loop runs while the page scrolls or a marquee is on screen, and sleeps the rest of the time.
+    const wake = () => {
+      if (raf) return;
+      lastT = performance.now() - 16;
+      raf = requestAnimationFrame(frame);
+    };
+    const ro = new ResizeObserver(() => {
+      mqs.forEach((m) => (m.w = m.group?.offsetWidth ?? 0));
+      wake();
+    });
+    // Looping CSS animations (marquee stars, clock, scroll cue) pause with their section off screen.
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const m = mqs.find((x) => x.el === e.target);
+        if (m) m.seen = e.isIntersecting;
+        e.target.toggleAttribute("data-offscreen", !e.isIntersecting);
+      }
+      wake();
+    }, { rootMargin: "-1px 0px" }); // A section that only touches the edge of the screen is not in view.
     const collect = () => {
       hero = parallax ? site.querySelector<HTMLElement>(".hero") : null;
       panels = parallax ? Array.from(site.querySelectorAll<HTMLElement>(".panel")) : [];
       progress = site.querySelector<HTMLElement>(".read-progress");
       ro.disconnect();
+      io.disconnect();
+      // The page itself is watched too: when its height changes, so do progress and panel depth.
+      ro.observe(site);
       mqs = active
         ? Array.from(site.querySelectorAll<HTMLElement>(".mq")).map((el) => {
             const group = el.querySelector<HTMLElement>(".mq-group");
             if (group) ro.observe(group);
-            return { el, track: el.querySelector<HTMLElement>(".mq-track"), group, w: group?.offsetWidth ?? 0 };
+            return { el, track: el.querySelector<HTMLElement>(".mq-track"), group, w: group?.offsetWidth ?? 0, seen: false };
           })
         : [];
+      if (active) site.querySelectorAll(".hero, .mq").forEach((el) => io.observe(el));
+      wake();
     };
-    collect();
     let recollect = 0;
     const mo = new MutationObserver(() => {
       if (!recollect) recollect = requestAnimationFrame(() => ((recollect = 0), collect()));
     });
     mo.observe(site, { childList: true, subtree: true });
 
-    let raf = 0;
-    let lastY = window.scrollY;
-    let lastT = performance.now();
-    let vel = 0;
-
     const frame = (t: number) => {
-      const dt = Math.min(64, t - lastT) / 1000;
+      raf = 0;
+      const dt = Math.max(0, Math.min(64, t - lastT)) / 1000;
       lastT = t;
       const y = window.scrollY;
       const vh = window.innerHeight;
@@ -219,7 +267,7 @@ export function MotionLayer() {
 
       const sv = clamp(vel / 2600, -1, 1).toFixed(2);
       for (const m of mqs) {
-        if (!m.track || !m.w) continue;
+        if (!m.seen || !m.track || !m.w) continue;
         let s = tracks.get(m.el);
         if (!s) tracks.set(m.el, (s = { x: Number(m.el.dataset.dir) > 0 ? -m.w : 0, f: 1 }));
         const boost = m.el.dataset.boost === "1" && cfg.motion === "expressive";
@@ -232,14 +280,19 @@ export function MotionLayer() {
         put(m.track, "transform", `translate3d(${s.x.toFixed(1)}px,0,0)`, written);
         if (boost) put(m.el, "--sv", sv, written);
       }
-      raf = requestAnimationFrame(frame);
+      if (vel !== 0 || mqs.some((m) => m.seen && m.w)) raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    collect();
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", wake);
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", wake);
       if (recollect) cancelAnimationFrame(recollect);
       mo.disconnect();
       ro.disconnect();
+      io.disconnect();
       site.querySelectorAll<HTMLElement>(".mq-track").forEach((t) => (t.style.transform = ""));
       site.querySelectorAll<HTMLElement>(".mq").forEach((m) => m.style.removeProperty("--sv"));
       site.querySelectorAll<HTMLElement>(".hero").forEach((h) => h.style.removeProperty("--hp"));

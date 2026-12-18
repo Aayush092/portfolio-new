@@ -1,10 +1,11 @@
 import { SectionHead } from "@/components/site/Chrome";
+import { FitWords } from "@/components/site/FitWords";
 import { Media } from "@/components/site/Media";
 import type { ProjectDTO } from "@/lib/content/types";
 import type { SiteContext } from "@/lib/site/context";
 import type { Section } from "@/lib/site/schema";
 import { sectionOption } from "@/lib/site/sections";
-import { Roll, Words } from "@/components/site/Text";
+import { Roll } from "@/components/site/Text";
 import { projectAttrs } from "@/lib/site/render";
 import { WorkIndex } from "./WorkIndex";
 
@@ -41,7 +42,8 @@ export function Window({ project, priority = false, sizes }: { project: ProjectD
   );
 }
 
-export function Work({ section, ctx }: { section: Section; ctx: SiteContext }) {
+/** `lead` marks the first section on the page: only then is its first picture fetched ahead of the rest. */
+export function Work({ section, ctx, lead = false }: { section: Section; ctx: SiteContext; lead?: boolean }) {
   const projects = pick(ctx, section);
   const head = <SectionHead title={section.title} intro={section.intro} />;
   const all = <AllLink section={section} total={ctx.projects.length} shown={projects.length} />;
@@ -62,7 +64,7 @@ export function Work({ section, ctx }: { section: Section; ctx: SiteContext }) {
       <section id={section.anchor || undefined} className="section work work--index">
         <div className="wrap">
           {head}
-          <WorkIndex projects={projects} covers={projects.map((p, i) => <Media key={p.id} media={p.cover} priority={i === 0} sizes="(min-width: 960px) 40vw, 100vw" />)} />
+          <WorkIndex projects={projects} covers={projects.map((p, i) => <Media key={p.id} media={p.cover} priority={lead && i === 0} sizes="(min-width: 960px) 40vw, 100vw" />)} />
         </div>
         {all}
       </section>
@@ -76,7 +78,7 @@ export function Work({ section, ctx }: { section: Section; ctx: SiteContext }) {
         <div className="wrap">
           {head}
           <a className="wcard wcard--feature" href={`/work/${first.slug}`} data-transition-color={first.color} data-transition-label={first.title} data-tilt="" data-cursor-label="View case study" data-reveal="up">
-            <Window project={first} priority sizes="(min-width: 960px) 60vw, 100vw" />
+            <Window project={first} priority={lead} sizes="(min-width: 960px) 60vw, 100vw" />
             <span className="wcard-text">
               <span className="wcard-meta">
                 {first.year} {first.client ? <span>{first.client}</span> : null}
@@ -129,9 +131,7 @@ export function Work({ section, ctx }: { section: Section; ctx: SiteContext }) {
                   {p.year && <span>{p.year}</span>}
                   {p.client && <span>{p.client}</span>}
                 </p>
-                <h3 className="display panel-name" data-reveal="title">
-                  <Words text={p.title} />
-                </h3>
+                <FitWords text={p.title} className="display panel-name" reveal="title" />
                 <p className="panel-desc">{p.summary}</p>
                 {p.stack.length > 0 && <p className="panel-stack">{p.stack.join(", ")}</p>}
                 <a className="u-link panel-link" href={`/work/${p.slug}`} data-transition-color={p.color} data-transition-label={p.title}>
@@ -139,7 +139,7 @@ export function Work({ section, ctx }: { section: Section; ctx: SiteContext }) {
                 </a>
               </div>
               <a className="panel-shot frame" href={`/work/${p.slug}`} tabIndex={-1} aria-hidden="true" data-transition-color={p.color} data-transition-label={p.title} data-cursor-label="View case study">
-                <Media media={p.cover} sizes="(min-width: 960px) 50vw, 100vw" priority={i === 0} />
+                <Media media={p.cover} sizes="(min-width: 960px) 50vw, 100vw" priority={lead && i === 0} />
               </a>
             </div>
           </article>

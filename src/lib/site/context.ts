@@ -5,8 +5,7 @@ import { getSiteForRequest } from "./store";
 
 /** Everything a public page needs, loaded once per request. */
 export const getSiteContext = cache(async () => {
-  const { site, preview } = await getSiteForRequest();
-  const [projects, posts] = await Promise.all([getProjects(), getPosts()]);
+  const [{ site, preview }, projects, posts] = await Promise.all([getSiteForRequest(), getProjects(), getPosts()]);
   const media = await getMediaMap([site.profile.portraitId, site.profile.cvId, site.seo.ogImageId]);
   return {
     site,

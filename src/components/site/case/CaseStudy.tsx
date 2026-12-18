@@ -137,8 +137,8 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
               </a>
               <FitText as="h1" text={project.title} className="display cs-title" max={460} />
               <div className="cs-headgrid">
-                <div style={{ gridColumn: "1 / span 7" }}>
-                  {summary && <p className="cs-summary" style={{ gridColumn: "auto" }}>{summary}</p>}
+                <div className="cs-lead">
+                  {summary && <p className="cs-summary">{summary}</p>}
                   <Links project={project} />
                 </div>
                 {cfg.showMeta && <Meta project={project} />}
@@ -181,8 +181,8 @@ export function CaseStudy({ ctx, project, next, media }: { ctx: SiteContext; pro
             </a>
             <FitText as="h1" text={project.title} className="display cs-title" max={240} />
             <div className="cs-headgrid">
-              <div style={{ gridColumn: "1 / span 7" }}>
-                {summary && <p className="cs-summary" style={{ gridColumn: "auto" }}>{summary}</p>}
+              <div className="cs-lead">
+                {summary && <p className="cs-summary">{summary}</p>}
                 <Links project={project} />
               </div>
               {cfg.showMeta && <Meta project={project} />}

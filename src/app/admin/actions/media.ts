@@ -39,16 +39,17 @@ export async function updateMedia(id: string, patch: z.input<typeof Patch>) {
 export async function mediaUsage(id: string) {
   await assertUser();
   const uses: string[] = [];
-  const covers = await db.project.findMany({ where: { coverId: id }, select: { title: true } });
-  covers.forEach((p) => uses.push(`Cover of ${p.title}`));
-  const all = await db.project.findMany({ select: { title: true, blocks: true } });
-  for (const p of all) if (JSON.stringify(p.blocks).includes(`"${id}"`)) uses.push(`Inside ${p.title}`);
-  const posts = await db.post.findMany({ select: { title: true, blocks: true, coverId: true } });
+  const [projects, posts, site] = await Promise.all([
+    db.project.findMany({ select: { title: true, blocks: true, coverId: true } }),
+    db.post.findMany({ select: { title: true, blocks: true, coverId: true } }),
+    getDraftSite(),
+  ]);
+  for (const p of projects) if (p.coverId === id) uses.push(`Cover of ${p.title}`);
+  for (const p of projects) if (JSON.stringify(p.blocks).includes(`"${id}"`)) uses.push(`Inside ${p.title}`);
   for (const p of posts) {
     if (p.coverId === id) uses.push(`Cover of the note ${p.title}`);
     if (JSON.stringify(p.blocks).includes(`"${id}"`)) uses.push(`Inside the note ${p.title}`);
   }
-  const site = await getDraftSite();
   if (site.profile.portraitId === id) uses.push("Profile portrait");
   if (site.profile.cvId === id) uses.push("CV download");
   if (site.seo.ogImageId === id) uses.push("Share image");

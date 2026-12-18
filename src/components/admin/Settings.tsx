@@ -254,7 +254,7 @@ export function Settings({
       {tab === "features" && (
         <>
           <Panel>
-            <ToggleRow title="Search menu" hint="⌘K search for projects, pages and actions on the public site." checked={f.value.commandMenu} onChange={(v) => f.set({ ...f.value, commandMenu: v })} />
+            <ToggleRow title="Search menu" hint="Search for projects, pages and actions on the public site, with a button or Ctrl K (⌘K on a Mac)." checked={f.value.commandMenu} onChange={(v) => f.set({ ...f.value, commandMenu: v })} />
             <ToggleRow title="Contact form" hint="Messages land in your inbox. When off, only your email address shows." checked={f.value.contactForm} onChange={(v) => f.set({ ...f.value, contactForm: v })} />
             <ToggleRow title="Analytics" hint="Counts page views without cookies or third parties." checked={f.value.analytics} onChange={(v) => f.set({ ...f.value, analytics: v })} />
             <ToggleRow title="Respect Do Not Track" hint="Skip counting visitors whose browser asks not to be tracked." checked={f.value.respectDoNotTrack} onChange={(v) => f.set({ ...f.value, respectDoNotTrack: v })} disabled={!f.value.analytics} />

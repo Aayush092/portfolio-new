@@ -324,7 +324,7 @@ export function LayoutBuilder({ initial, pages, theme }: { initial: Parts; pages
               </p>
             </div>
             <div className="panel" style={{ padding: "4px 16px" }}>
-              <ToggleRow title="Search menu (⌘K)" hint="A search button that finds projects, pages and actions." checked={v.nav.showCommandMenu} onChange={(x) => d.set({ ...v, nav: { ...v.nav, showCommandMenu: x } })} />
+              <ToggleRow title="Search menu" hint="A search button that finds projects, pages and actions. Ctrl K opens it too, or ⌘K on a Mac." checked={v.nav.showCommandMenu} onChange={(x) => d.set({ ...v, nav: { ...v.nav, showCommandMenu: x } })} />
               <ToggleRow title="Light/dark button" hint={theme.allowToggle ? "Only shows when visitors are allowed to switch." : "Turn on visitor switching in Theme to use this."} checked={v.nav.showThemeToggle} onChange={(x) => d.set({ ...v, nav: { ...v.nav, showThemeToggle: x } })} />
               <ToggleRow title="Stick to the top" hint="The navigation stays visible as visitors scroll." checked={v.nav.sticky} onChange={(x) => d.set({ ...v, nav: { ...v.nav, sticky: x } })} />
               <ToggleRow title="Button in navigation" hint="A highlighted call to action at the end of the links." checked={v.nav.cta.show} onChange={(x) => d.set({ ...v, nav: { ...v.nav, cta: { ...v.nav.cta, show: x } } })} />

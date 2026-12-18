@@ -5,7 +5,7 @@ import { Sparkline, TrafficChart } from "@/components/admin/charts";
 import { AvailabilitySwitch, SitePreview } from "@/components/admin/DashboardBits";
 import { LinkButton, PageHeader } from "@/components/admin/ui";
 import { Icon } from "@/components/Icon";
-import { delta, periodTotals, topPaths, trafficSeries } from "@/lib/admin/analytics";
+import { delta, topPaths, traffic } from "@/lib/admin/analytics";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { getDraftSite, getDraftStatus } from "@/lib/site/store";
@@ -32,11 +32,10 @@ function ago(d: Date) {
 
 export default async function Dashboard() {
   const user = await requireUser();
-  const [site, status, series, totals, pages, unread, messages, activity, projectCounts] = await Promise.all([
+  const [site, status, { series, totals }, pages, unread, messages, activity, projectCounts] = await Promise.all([
     getDraftSite(),
     getDraftStatus(),
-    trafficSeries(30),
-    periodTotals(30),
+    traffic(30),
     topPaths(30, 6),
     db.message.count({ where: { status: "NEW" } }),
     db.message.findMany({ where: { status: { in: ["NEW", "READ"] } }, orderBy: { createdAt: "desc" }, take: 4 }),

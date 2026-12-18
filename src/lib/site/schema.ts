@@ -14,7 +14,6 @@ export const PaletteSchema = z.object({
   accentText: hex,
 });
 export type Palette = z.infer<typeof PaletteSchema>;
-export const PALETTE_KEYS = ["bg", "surface", "text", "muted", "line", "accent", "accentText"] as const;
 
 export const FontSchema = z.object({
   family: z.string().trim().min(1).max(64),

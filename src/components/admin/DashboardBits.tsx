@@ -12,6 +12,16 @@ export function SitePreview({ src = "/", width = 1440, height = 1100 }: { src?: 
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   const [loaded, setLoaded] = useState(false);
+  // The thumbnail is a whole second website, so it starts only once the dashboard itself is idle.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!("requestIdleCallback" in window)) {
+      const t = setTimeout(() => setReady(true), 600);
+      return () => clearTimeout(t);
+    }
+    const id = requestIdleCallback(() => setReady(true), { timeout: 2000 });
+    return () => cancelIdleCallback(id);
+  }, []);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -22,7 +32,7 @@ export function SitePreview({ src = "/", width = 1440, height = 1100 }: { src?: 
   return (
     <div className="site-card-preview" ref={box}>
       <div className="frame-scale" style={{ transform: `scale(${scale})`, width, height, opacity: loaded ? 1 : 0, transition: "opacity .5s" }}>
-        <iframe src={src} title="Live site preview" tabIndex={-1} loading="lazy" onLoad={() => setLoaded(true)} />
+        {ready && <iframe src={src} title="Live site preview" tabIndex={-1} data-still="" onLoad={() => setLoaded(true)} />}
       </div>
     </div>
   );

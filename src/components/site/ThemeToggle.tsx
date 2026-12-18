@@ -1,8 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { usePresence } from "./presence";
 import { currentMode, onSystemChange, setChoice, storedChoice, type Choice, type Mode } from "./theme-client";
 
 /**
@@ -13,6 +13,7 @@ export function ThemeToggle() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [choice, setChoiceState] = useState<Choice>("system");
   const [open, setOpen] = useState(false);
+  const menu = usePresence(open, 140);
   const btn = useRef<HTMLButtonElement>(null);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -85,33 +86,23 @@ export function ThemeToggle() {
           <Icon name="moon" size={18} />
         </span>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="theme-menu"
-            role="menu"
-            aria-label="Appearance"
-            initial={{ opacity: 0, y: -6, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 520, damping: 34 }}
-          >
-            {(
-              [
-                ["light", "Light", "sun"],
-                ["dark", "Dark", "moon"],
-                ["system", "Match device", "monitor"],
-              ] as const
-            ).map(([c, text, icon]) => (
-              <button key={c} type="button" role="menuitemradio" aria-checked={choice === c} onClick={() => pick(c)}>
-                <Icon name={icon} size={16} />
-                {text}
-                {choice === c && <Icon name="check" size={14} />}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {menu.mounted && (
+        <div className="theme-menu" role="menu" aria-label="Appearance" data-state={menu.state}>
+          {(
+            [
+              ["light", "Light", "sun"],
+              ["dark", "Dark", "moon"],
+              ["system", "Match device", "monitor"],
+            ] as const
+          ).map(([c, text, icon]) => (
+            <button key={c} type="button" role="menuitemradio" aria-checked={choice === c} onClick={() => pick(c)}>
+              <Icon name={icon} size={16} />
+              {text}
+              {choice === c && <Icon name="check" size={14} />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

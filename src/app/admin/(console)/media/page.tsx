@@ -8,7 +8,9 @@ export const metadata: Metadata = { title: "Media" };
 
 export default async function MediaPage() {
   await requireUser();
-  const rows = await db.media.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
-  const unoptimised = await db.media.count({ where: { optimizedAt: null, mimeType: { in: ["image/jpeg", "image/png", "image/webp", "image/avif"] } } });
+  const [rows, unoptimised] = await Promise.all([
+    db.media.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
+    db.media.count({ where: { optimizedAt: null, mimeType: { in: ["image/jpeg", "image/png", "image/webp", "image/avif"] } } }),
+  ]);
   return <MediaLibrary initial={rows.map(toMediaDTO)} unoptimised={unoptimised} />;
 }

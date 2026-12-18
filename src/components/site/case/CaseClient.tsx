@@ -1,8 +1,8 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { slideHighlight } from "@/components/site/presence";
 
 export function CopyCode({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
@@ -25,6 +25,9 @@ export function CopyCode({ code }: { code: string }) {
 /** Contents list that follows the section in view. */
 export function Toc({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = useState(items[0]?.id ?? "");
+  const list = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => slideHighlight(bar.current, list.current?.querySelector<HTMLElement>("a.is-on")), [active, items]);
 
   useEffect(() => {
     const els = items.map((i) => document.getElementById(i.id)).filter(Boolean) as HTMLElement[];
@@ -43,10 +46,10 @@ export function Toc({ items }: { items: { id: string; label: string }[] }) {
   return (
     <nav className="cs-toc" aria-label="On this page">
       <p className="cs-toc-title">On this page</p>
-      <div className="cs-toc-list">
+      <div className="cs-toc-list" ref={list}>
+        <span ref={bar} className="cs-toc-bar" aria-hidden="true" />
         {items.map((i) => (
-          <a key={i.id} href={`#${i.id}`} className={i.id === active ? "is-on" : ""} aria-current={i.id === active ? "location" : undefined} style={{ position: "relative" }}>
-            {i.id === active && <motion.span layoutId="toc-bar" className="cs-toc-bar" style={{ height: "100%" }} transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+          <a key={i.id} href={`#${i.id}`} className={i.id === active ? "is-on" : ""} aria-current={i.id === active ? "location" : undefined}>
             {i.label}
           </a>
         ))}

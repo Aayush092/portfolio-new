@@ -1,7 +1,8 @@
 "use client";
 
 import { Icon, type IconName } from "@/components/Icon";
-import { blockId, newBlock, type Block, type BlockType } from "@/lib/content/blocks";
+import type { Block, BlockType } from "@/lib/content/blocks";
+import { blockId, newBlock } from "@/lib/content/new-block";
 import type { MediaDTO } from "@/lib/content/types";
 import { AltWarning, MediaPicker } from "./media";
 import { SortableList } from "./Sortable";

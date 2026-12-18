@@ -75,9 +75,11 @@ export async function saveProject(id: string, input: ProjectInput) {
   return run(async () => {
     const user = await assertUser();
     const data = ProjectInput.parse(input);
-    const clash = await db.project.findFirst({ where: { slug: data.slug, NOT: { id } } });
+    const [clash, current] = await Promise.all([
+      db.project.findFirst({ where: { slug: data.slug, NOT: { id } }, select: { title: true } }),
+      db.project.findUniqueOrThrow({ where: { id }, select: { slug: true, status: true, publishedAt: true } }),
+    ]);
     if (clash) throw new Error(`The slug "${data.slug}" is already used by "${clash.title}".`);
-    const current = await db.project.findUniqueOrThrow({ where: { id } });
     const updated = await db.project.update({
       where: { id },
       data: {
@@ -111,7 +113,9 @@ export async function setProjectFlags(id: string, flags: { featured?: boolean; s
 export async function reorderProjects(ids: string[]) {
   return run(async () => {
     await assertUser();
-    await db.$transaction(ids.map((id, i) => db.project.update({ where: { id }, data: { sortOrder: i } })));
+    // One statement instead of one round trip per project.
+    const order = z.array(z.string().max(40)).max(500).parse(ids);
+    await db.$executeRaw`UPDATE "Project" AS p SET "sortOrder" = v.ord - 1, "updatedAt" = now() FROM unnest(${order}::text[]) WITH ORDINALITY AS v(id, ord) WHERE p."id" = v.id`;
     bust();
     return null;
   });

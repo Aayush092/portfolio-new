@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BarList } from "@/components/admin/BarList";
 import { TrafficChart } from "@/components/admin/charts";
 import { PageHeader } from "@/components/admin/ui";
-import { delta, deviceSplit, engagementTotals, intentClicks, periodTotals, readingEngagement, topCampaigns, topCountries, topPaths, topReferrers, topSources, trafficSeries } from "@/lib/admin/analytics";
+import { breakdowns, delta, engagementTotals, intentClicks, readingEngagement, traffic } from "@/lib/admin/analytics";
 import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -13,15 +13,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   await requireUser();
   const { range } = await searchParams;
   const days = RANGES.includes(Number(range) as (typeof RANGES)[number]) ? Number(range) : 30;
-  const [series, totals, pages, refs, countries, devices, sources, campaigns, reading, engaged, clicks] = await Promise.all([
-    trafficSeries(days),
-    periodTotals(days),
-    topPaths(days, 10),
-    topReferrers(days, 8),
-    topCountries(days, 8),
-    deviceSplit(days),
-    topSources(days, 8),
-    topCampaigns(days, 6),
+  const [{ series, totals }, { pages, referrers: refs, countries, devices, sources, campaigns }, reading, engaged, clicks] = await Promise.all([
+    traffic(days),
+    breakdowns(days),
     readingEngagement(days),
     engagementTotals(days),
     intentClicks(days),
@@ -61,7 +55,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       />
       <div className="grid">
         <section className="panel span-12">
-          <div className="kpis">
+          <div className="kpis kpis--5">
             {kpis.map((k) => (
               <div className="kpi" key={k.label}>
                 <p className="kpi-label">{k.label}</p>

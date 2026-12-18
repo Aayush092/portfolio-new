@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Role } from "@/generated/prisma/client";
@@ -44,7 +45,8 @@ export const readSession = cache(async () => {
   const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date()) return null;
   if (session.verified && Date.now() - session.lastSeenAt.getTime() > 5 * 6e4) {
-    await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+    // Bookkeeping only, so it runs once the response is on its way. The session may be gone by then.
+    after(() => db.session.updateMany({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {}));
   }
   return session;
 });
